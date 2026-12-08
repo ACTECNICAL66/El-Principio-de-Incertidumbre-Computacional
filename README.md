@@ -8,18 +8,20 @@ Autor: **Alejandro Cantón**
 
 ## Resumen
 
-El **Principio de Incertidumbre Computacional (PIC)** es un marco teórico que postula que la barrera fundamental entre los problemas tratables (P) y los intratables (NP) no es de naturaleza computacional, sino **informacional y termodinámica**.
+El **Principio de Incertidumbre Computacional (PIC)** se presenta aquí como un marco exploratorio para pensar sobre información, búsqueda y optimización. Sus analogías con entropía y termodinámica pueden motivar hipótesis y experimentos, pero **no constituyen una demostración de P ≠ NP ni de una barrera universal de información**. El tamaño del espacio de soluciones, por sí solo, no determina el tiempo que necesita un algoritmo: la estructura del problema puede permitir descartar muchas soluciones de una vez.
 
-La idea central es que la dificultad de los problemas NP-duros no reside en la falta de poder de cálculo, sino en el **coste energético e informacional** de adquirir la certeza necesaria para garantizar la optimización en un espacio de posibilidades combinatorio vasto.
+El repositorio combina cálculos ilustrativos, ejemplos de algoritmos y experimentos de optimización. Los resultados empíricos muestran el comportamiento de esos métodos en instancias concretas; no prueban límites asintóticos generales.
 
-### Conceptos clave
+### Conceptos explorados
 
-- **Asimetría verificación vs. búsqueda**: Verificar una solución es un proceso local y barato; encontrar la solución óptima requiere información global costosa.
-- **Entropía del espacio de soluciones**: La incertidumbre inicial sobre cuál es la solución óptima se mide mediante la entropía de Shannon.
-- **Barrera informacional**: Los algoritmos polinómicos solo pueden adquirir información polinómica, insuficiente para disipar la entropía superpolinómica de los problemas NP-duros.
-- **Coste termodinámico**: La certificación de optimalidad tiene un coste energético fundamental (límite de Landauer).
+- **Verificación y búsqueda**: comprobar una ruta propuesta es sencillo; hallar y certificar el óptimo son tareas distintas.
+- **Entropía**: una medida de incertidumbre bajo una distribución especificada, no una medida universal de dificultad computacional.
+- **Consultas y tiempo de cómputo**: una cota de consultas en un modelo de oráculo no implica por sí sola una cota de tiempo de Turing ni dureza NP.
+- **Termodinámica**: el límite de Landauer se refiere al borrado irreversible de información en un dispositivo físico; no es una cota directa del tiempo de ejecución abstracto.
 
 ---
+
+Para las limitaciones formales, las barreras de complejidad, la reversibilidad y un programa de investigación verificable, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md).
 
 ## Estructura del repositorio
 
@@ -30,12 +32,13 @@ La idea central es que la dificultad de los problemas NP-duros no reside en la f
 ├── src/
 │   ├── theory/
 │   │   ├── entropy_calculations.py        # Cálculos de entropía y brecha informacional
-│   │   ├── lower_bounds.py                # Cotas inferiores y modelo adversarial
+│   │   ├── lower_bounds.py                # Ilustración de acceso a matriz explícita
 │   │   └── complexity_classes.py          # Clases de complejidad desde la óptica del PIC
 │   ├── experiments/
 │   │   ├── trap_v2.py                     # Experimento: La Trampa V2.0
 │   │   ├── algorithm_comparison.py        # Comparativa de algoritmos de optimización
-│   │   ├── kolmogorov_complexity.py       # Complejidad descriptiva de rutas TSP
+│   │   ├── tsp_solver.py                  # Solucionador exacto/heurístico para TSP
+│   │   ├── kolmogorov_complexity.py       # Estimación de compresibilidad de rutas TSP
 │   │   └── quantum_simulation.py          # Límites cuánticos y PIC
 │   └── visualizations/
 │       ├── entropy_plots.py               # Gráficos de entropía vs. n
@@ -63,27 +66,29 @@ La idea central es que la dificultad de los problemas NP-duros no reside en la f
 - **`Principio de Incertidumbre Computacional por Alejandro Cantón .pdf`**: El libro completo en PDF con 6 partes, 25 capítulos, cubriendo desde los fundamentos de P vs NP hasta las conexiones con física cuántica y gravedad.
 
 ### 📁 `src/theory/` — Fundamentos teóricos
-1. **`entropy_calculations.py`**: Implementa la clase `IncertidumbreComputacionalTSP` que calcula la entropía del espacio de soluciones del TSP usando la fórmula de Shannon, la cota de información adquirible por algoritmos polinómicos, y la brecha de certificación (residual). También calcula el límite energético de Landauer.
+1. **`entropy_calculations.py`**: Calcula el número de ciclos TSP, la entropía de una distribución explícita y el coste ideal de Landauer para un número especificado de bits borrados irreversiblemente. No deduce tiempo de ejecución ni una brecha de certificación.
 
-2. **`lower_bounds.py`**: Implementa el **teorema de la barrera informacional** mediante un modelo adversarial de consultas. Incluye la clase `OraculoAdversarial` que fuerza a cualquier algoritmo a realizar Ω(n²) consultas para certificar optimalidad en TSP.
+2. **`lower_bounds.py`**: Cuenta las aristas que aparecen en una matriz simétrica densa y da un ejemplo de conteo de etiquetas. No presenta un lower bound para TSP.
 
-3. **`complexity_classes.py`**: Define las clases de complejidad (P, NP, NP-completo, coNP, PSPACE, EXPTIME) y las caracteriza desde la perspectiva informacional del PIC, calculando la entropía asociada a cada una.
+3. **`complexity_classes.py`**: Contiene descripciones didácticas de clases de complejidad. Sus valores informacionales ilustrativos no son invariantes formales de esas clases ni resultados de lower bounds.
 
 ### 📁 `src/experiments/` — Experimentos del libro
-4. **`trap_v2.py`**: Implementa la **Trampa V2.0**, una instancia adversarial de TSP con 4 ciudades diseñada para engañar al algoritmo voraz (greedy). El greedy produce un costo 7.9x mayor que el óptimo global, demostrando el PIC experimentalmente.
+4. **`trap_v2.py`**: Implementa una instancia pequeña de TSP que ilustra cómo una elección voraz puede ser peor que el óptimo en ese ejemplo. No establece una cota general.
 
-5. **`algorithm_comparison.py`**: Compara 4 algoritmos (Fuerza Bruta, Vecino Más Cercano, 2-opt, Recocido Simulado) en instancias aleatorias y en la Trampa V2.0. Mide tiempos de ejecución y calidad de solución.
+5. **`algorithm_comparison.py`**: Compara Fuerza Bruta, Vecino Más Cercano, 2-opt y Recocido Simulado en ejemplos concretos; los resultados dependen de las instancias y parámetros. Mide tiempos de ejecución y calidad de solución.
 
-6. **`kolmogorov_complexity.py`**: Estima la **complejidad de Kolmogórov** de rutas del TSP mediante compresión con zlib. Demuestra que las soluciones óptimas pueden ser arbitrariamente complejas (Teorema 19.1), cerrando la posibilidad de atajos basados en simplicidad estructural.
+6. **`tsp_solver.py`**: Encuentra rutas TSP exactas con programación dinámica Held–Karp en instancias pequeñas y usa multi-start nearest neighbour + 2-opt para instancias mayores. El modo heurístico devuelve una ruta válida, pero no certifica que sea óptima.
 
-7. **`quantum_simulation.py`**: Explora los límites de la computación cuántica (Shor, Grover) desde la perspectiva del PIC. Muestra que incluso con algoritmos cuánticos, la barrera informacional persiste para problemas NP-duros.
+7. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+
+8. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
 
 ### 📁 `src/visualizations/` — Visualizaciones
-8. **`entropy_plots.py`**: Genera gráficos de la curva de entropía del TSP y la brecha informacional entre la entropía del espacio de soluciones y la información adquirible por algoritmos polinómicos.
+8. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
 
-9. **`algorithm_performance.py`**: Visualiza el rendimiento comparativo de algoritmos mostrando la brecha entre complejidad teórica (O-gran) y desempeño empírico. Tabla completa de garantías y tiempos estimados.
+9. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
 
-10. **`complexity_landscape.py`**: Genera el panorama de clases de complejidad con gráficos de brecha informacional y dificultad de certificación para cada clase.
+10. **`complexity_landscape.py`**: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
 
 ### 📁 `notebooks/` — Jupyter Notebooks
 - **Chapter_10**: Notebook interactivo del experimento Trampa V2.0
@@ -93,13 +98,45 @@ La idea central es que la dificultad de los problemas NP-duros no reside en la f
 
 ---
 
+## Encontrar una solución al TSP
+
+El PIC no genera una solución por sí solo. Para resolver instancias prácticas, el repositorio incluye `tsp_solver.py`:
+
+```bash
+python src/experiments/tsp_solver.py --n 12 --seed 42
+python src/experiments/tsp_solver.py --n 80 --seed 42
+```
+
+Hasta `--exact-limit` ciudades (por defecto 16), usa Held–Karp y devuelve un óptimo global para la matriz de entrada. El coste es exponencial, así que el límite es configurable y la memoria puede ser considerable cerca de ese máximo. Para instancias mayores, usa multi-start nearest neighbour + 2-opt (si la matriz es simétrica): suele mejorar la ruta, pero **no garantiza optimalidad**. El ejemplo de línea de comandos genera puntos euclidianos reproducibles; la función `solve(matrix)` permite pasar una matriz propia desde Python.
+
+Para resolver tus propias coordenadas desde Python:
+
+```python
+import math
+from src.experiments.tsp_solver import solve
+
+ciudades = [(0, 0), (2, 0), (2, 1), (0, 1)]
+matriz = [
+    [math.dist(a, b) for b in ciudades]
+    for a in ciudades
+]
+ruta, distancia, metodo = solve(matriz)
+print(metodo, ruta, distancia)
+```
+
+Pruebas:
+
+```bash
+python -m unittest discover -s tests
+```
+
 ## Experimentos principales
 
 ### 1. La Trampa V2.0
 ```bash
 python src/experiments/trap_v2.py
 ```
-Instancia adversarial del TSP con 4 ciudades diseñada para engañar al algoritmo greedy. Demuestra cómo decisiones localmente óptimas conducen a resultados globalmente catastróficos (ratio 7.9x respecto al óptimo).
+Ejemplo pequeño en el que el vecino más cercano produce un tour de coste aproximadamente 7.9 veces el óptimo para esa matriz. Es una demostración del comportamiento de una instancia, no del PIC ni de una cota general.
 
 ### 2. Comparativa de algoritmos
 ```bash
@@ -111,19 +148,19 @@ Evalúa Fuerza Bruta, Vecino Más Cercano, 2-opt y Recocido Simulado en instanci
 ```bash
 python src/experiments/kolmogorov_complexity.py
 ```
-Estima mediante compresión la complejidad descriptiva de rutas del TSP, demostrando que las soluciones óptimas pueden ser arbitrariamente complejas.
+Compara bytes comprimidos por zlib en rutas generadas; es una demostración de compresibilidad bajo una codificación concreta, no una estimación general de Kolmogórov ni una prueba sobre rutas óptimas.
 
 ### 4. Cálculos de entropía
 ```bash
 python src/theory/entropy_calculations.py
 ```
-Analiza la entropía del espacio de soluciones del TSP y la brecha informacional para distintos algoritmos.
+Muestra el conteo de ciclos y una cota ideal de Landauer para borrar explícitamente un número dado de bits; estas magnitudes no acotan el tiempo de solución.
 
 ### 5. Cotas inferiores
 ```bash
 python src/theory/lower_bounds.py
 ```
-Demuestra el teorema de la barrera informacional mediante el modelo adversarial de consultas.
+Ilustra el conteo de entradas en una representación de matriz densa; no demuestra una cota de consultas de TSP ni de tiempo de cómputo.
 
 ---
 
@@ -144,13 +181,9 @@ jupyter notebook notebooks/
 
 ---
 
-## Implicaciones del PIC
+## Posibles conexiones (no resultados establecidos)
 
-- **Teoría de la complejidad**: Reformula P vs NP como una cuestión de límites informacionales.
-- **Criptografía**: Base teórica para seguridad basada en dificultad informacional (RSA, LWE).
-- **Inteligencia Artificial**: Explica sobreajuste, ataques adversariales y sesgos.
-- **Física**: Conecta complejidad computacional con termodinámica y límite de Landauer.
-- **Filosofía**: Establece límites fundamentales al conocimiento computacional.
+El PIC puede motivar preguntas sobre complejidad, criptografía, aprendizaje y física de la computación. Este repositorio no demuestra implicaciones nuevas para P vs NP, la seguridad de RSA/LWE, el sobreajuste o límites físicos universales. Cualquier afirmación en esos ámbitos requiere un modelo preciso y una prueba o experimento específico.
 
 ---
 
