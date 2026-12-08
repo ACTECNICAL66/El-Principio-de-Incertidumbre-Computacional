@@ -29,6 +29,9 @@ Para las limitaciones formales, las barreras de complejidad, la reversibilidad y
 ├── README.md                              # Este archivo
 ├── requirements.txt                       # Dependencias de Python
 ├── "Principio de Incertidumbre Computacional por Alejandro Cantón .pdf"  # Libro completo
+├── docs/
+│   ├── PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md
+│   └── THERMODYNAMIC_ISING_MODEL.md
 ├── src/
 │   ├── theory/
 │   │   ├── entropy_calculations.py        # Cálculos de entropía y brecha informacional
@@ -38,6 +41,7 @@ Para las limitaciones formales, las barreras de complejidad, la reversibilidad y
 │   │   ├── trap_v2.py                     # Experimento: La Trampa V2.0
 │   │   ├── algorithm_comparison.py        # Comparativa de algoritmos de optimización
 │   │   ├── tsp_solver.py                  # Solucionador exacto/heurístico para TSP
+│   │   ├── thermodynamic_annealing.py     # Modelo Ising estocástico exacto, pequeño
 │   │   ├── kolmogorov_complexity.py       # Estimación de compresibilidad de rutas TSP
 │   │   └── quantum_simulation.py          # Límites cuánticos y PIC
 │   └── visualizations/
@@ -79,16 +83,18 @@ Para las limitaciones formales, las barreras de complejidad, la reversibilidad y
 
 6. **`tsp_solver.py`**: Encuentra rutas TSP exactas con programación dinámica Held–Karp en instancias pequeñas y usa multi-start nearest neighbour + 2-opt para instancias mayores. El modo heurístico devuelve una ruta válida, pero no certifica que sea óptima.
 
-7. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+7. **`thermodynamic_annealing.py`**: Propaga exactamente una cadena de Markov de Ising pequeña y calcula trabajo, calor, entropía y probabilidad de estado fundamental. Es un modelo teórico finito, no una simulación de hardware.
 
-8. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
+8. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+
+9. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
 
 ### 📁 `src/visualizations/` — Visualizaciones
-8. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
+10. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
 
-9. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
+11. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
 
-10. **`complexity_landscape.py`**: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
+12. **`complexity_landscape.py`: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
 
 ### 📁 `notebooks/` — Jupyter Notebooks
 - **Chapter_10**: Notebook interactivo del experimento Trampa V2.0
@@ -129,6 +135,14 @@ Pruebas:
 ```bash
 python -m unittest discover -s tests
 ```
+
+## Modelo termodinámico Ising (experimento exacto pequeño)
+
+```bash
+python src/experiments/thermodynamic_annealing.py --beta 2 --updates 4 --stages 2 8 32
+```
+
+Propaga exactamente la distribución de una instancia frustrada de 3 spins bajo actualizaciones Metropolis a temperatura fija y un Hamiltoniano escalado por `lambda`. Reporta probabilidad de éxito, trabajo, calor del baño, producción de entropía, divergencia KL respecto al equilibrio y residuos de las identidades de balance. Son magnitudes del modelo con unidades arbitrarias: **no** representan joules, tiempo de hardware ni una cota universal. El protocolo y las convenciones están definidos en [docs/THERMODYNAMIC_ISING_MODEL.md](docs/THERMODYNAMIC_ISING_MODEL.md).
 
 ## Experimentos principales
 

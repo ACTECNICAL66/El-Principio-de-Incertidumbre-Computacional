@@ -1,0 +1,102 @@
+import math
+import unittest
+
+from src.experiments.thermodynamic_annealing import (
+    IsingInstance,
+    frustrated_triangle,
+    run_exact_anneal,
+    transition_matrix,
+)
+
+
+class ExactThermodynamicAnnealingTests(unittest.TestCase):
+    def test_transition_matrix_is_stochastic_and_detailed_balanced(self):
+        instance = frustrated_triangle()
+        beta, lam = 1.7, 0.6
+        matrix = transition_matrix(instance, beta, lam)
+        energies = [instance.energy(state, lam) for state in range(1 << instance.n_spins)]
+        for row in matrix:
+            self.assertAlmostEqual(sum(row), 1.0, places=12)
+            self.assertTrue(all(p >= 0 for p in row))
+        for x in range(len(matrix)):
+            for y in range(len(matrix)):
+                p_x = math.exp(-beta * energies[x])
+                p_y = math.exp(-beta * energies[y])
+                self.assertAlmostEqual(p_x * matrix[x][y], p_y * matrix[y][x], places=12)
+
+    def test_no_hamiltonian_change_has_zero_thermodynamic_cost(self):
+        result = run_exact_anneal(frustrated_triangle(), beta=2.0, lambda_schedule=(0.0, 0.0), updates_per_stage=3)
+        self.assertAlmostEqual(result.expected_work, 0.0, places=12)
+        self.assertAlmostEqual(result.expected_heat_to_system, 0.0, places=12)
+        self.assertAlmostEqual(result.expected_heat_to_bath, 0.0, places=12)
+        self.assertAlmostEqual(result.entropy_production_kB, 0.0, places=12)
+        self.assertAlmostEqual(result.success_probability, 1 / 8, places=12)
+
+    def test_energy_accounting_and_nonnegative_entropy_production(self):
+        result = run_exact_anneal(
+            frustrated_triangle(),
+            beta=2.0,
+            lambda_schedule=(0.0, 0.2, 0.5, 1.0),
+            updates_per_stage=5,
+        )
+        self.assertAlmostEqual(result.first_law_residual, 0.0, places=11)
+        self.assertGreaterEqual(result.entropy_production_kB, -1e-11)
+        self.assertGreaterEqual(result.success_probability, 0.0)
+        self.assertLessEqual(result.success_probability, 1.0)
+        self.assertAlmostEqual(result.expected_heat_to_bath, -result.expected_heat_to_system)
+        self.assertGreaterEqual(result.final_kl_to_equilibrium_nats, -1e-11)
+        self.assertAlmostEqual(
+            2.0 * result.expected_dissipated_work,
+            result.entropy_production_kB + result.final_kl_to_equilibrium_nats,
+            places=11,
+        )
+
+    def test_success_probability_matches_explicit_matrix_propagation(self):
+        instance = frustrated_triangle()
+        beta = 1.1
+        matrix = transition_matrix(instance, beta, 1.0)
+        initial = [1 / 8] * 8
+        final = [
+            sum(initial[state] * matrix[state][target] for state in range(8))
+            for target in range(8)
+        ]
+        energies = [instance.energy(state) for state in range(8)]
+        ground = min(energies)
+        exact_success = sum(p for p, energy in zip(final, energies) if math.isclose(energy, ground))
+        result = run_exact_anneal(instance, beta, (0.0, 1.0), updates_per_stage=1)
+        self.assertAlmostEqual(result.success_probability, exact_success, places=12)
+
+    def test_thermodynamic_inequality_across_temperatures_and_schedules(self):
+        instance = frustrated_triangle()
+        schedules = ((0.0, 1.0), (0.0, 0.25, 0.5, 0.75, 1.0))
+        for beta in (0.2, 1.0, 3.0):
+            for schedule in schedules:
+                result = run_exact_anneal(instance, beta, schedule, updates_per_stage=2)
+                self.assertGreaterEqual(result.entropy_production_kB, -1e-10)
+                self.assertGreaterEqual(result.final_kl_to_equilibrium_nats, -1e-10)
+                lhs = beta * result.expected_dissipated_work
+                rhs = result.entropy_production_kB + result.final_kl_to_equilibrium_nats
+                self.assertAlmostEqual(lhs, rhs, places=10)
+
+    def test_dense_transition_matrix_has_a_safe_size_limit(self):
+        large = IsingInstance(fields=(0.0,) * 11, couplings=())
+        with self.assertRaises(ValueError):
+            transition_matrix(large, beta=1.0, lam=1.0)
+
+    def test_exact_propagation_is_deterministic(self):
+        kwargs = dict(beta=1.4, lambda_schedule=(0.0, 0.25, 0.5, 1.0), updates_per_stage=2)
+        first = run_exact_anneal(frustrated_triangle(), **kwargs)
+        second = run_exact_anneal(frustrated_triangle(), **kwargs)
+        self.assertEqual(first, second)
+
+    def test_rejects_invalid_protocol(self):
+        with self.assertRaises(ValueError):
+            run_exact_anneal(frustrated_triangle(), beta=0.0, lambda_schedule=(0.0, 1.0))
+        with self.assertRaises(ValueError):
+            run_exact_anneal(frustrated_triangle(), beta=1.0, lambda_schedule=(0.1, 1.0))
+        with self.assertRaises(ValueError):
+            run_exact_anneal(frustrated_triangle(), beta=1.0, lambda_schedule=(0.0, 0.8, 0.5))
+
+
+if __name__ == "__main__":
+    unittest.main()
