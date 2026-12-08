@@ -32,7 +32,8 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 ├── docs/
 │   ├── PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md
 │   ├── LEY_TERMODINAMICA_Y_LIMITES.md
-│   └── THERMODYNAMIC_ISING_MODEL.md
+│   ├── THERMODYNAMIC_ISING_MODEL.md
+│   └── PROTOCOLO_GLAUBER_TIEMPO_FINITO.md
 ├── src/
 │   ├── theory/
 │   │   ├── entropy_calculations.py        # Cálculos de entropía y brecha informacional
@@ -42,7 +43,8 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 │   │   ├── trap_v2.py                     # Experimento: La Trampa V2.0
 │   │   ├── algorithm_comparison.py        # Comparativa de algoritmos de optimización
 │   │   ├── tsp_solver.py                  # Solucionador exacto/heurístico para TSP
-│   │   ├── thermodynamic_annealing.py     # Modelo Ising estocástico exacto, pequeño
+│   │   ├── thermodynamic_annealing.py     # Modelo Ising discreto exacto, pequeño
+│   │   ├── finite_time_annealing.py       # Dinámica Glauber en tiempo finito
 │   │   ├── kolmogorov_complexity.py       # Estimación de compresibilidad de rutas TSP
 │   │   └── quantum_simulation.py          # Límites cuánticos y PIC
 │   └── visualizations/
@@ -86,16 +88,18 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 
 7. **`thermodynamic_annealing.py`**: Propaga exactamente una cadena de Markov de Ising pequeña y calcula trabajo, calor, entropía y probabilidad de estado fundamental. Es un modelo teórico finito, no una simulación de hardware.
 
-8. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+8. **`finite_time_annealing.py`**: Modela una dinámica Glauber en tiempo finito mediante uniformización; los saltos de control incluyen su trabajo, pero no el overhead del actuador.
 
-9. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
+9. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+
+10. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
 
 ### 📁 `src/visualizations/` — Visualizaciones
-10. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
+11. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
 
-11. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
+12. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
 
-12. **`complexity_landscape.py`: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
+13. **`complexity_landscape.py`**: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
 
 ### 📁 `notebooks/` — Jupyter Notebooks
 - **Chapter_10**: Notebook interactivo del experimento Trampa V2.0
@@ -144,6 +148,14 @@ python src/experiments/thermodynamic_annealing.py --beta 2 --total-updates 128 -
 ```
 
 Propaga exactamente la distribución de una instancia frustrada de 3 spins bajo actualizaciones Metropolis a temperatura fija y un Hamiltoniano escalado por `lambda`. El ejemplo compara discretizaciones con el mismo presupuesto de actualizaciones y reporta el reparto por intervalo, éxito, trabajo, calor, producción de entropía, divergencia KL y residuos de identidades termodinámicas. Son magnitudes del modelo con unidades arbitrarias: **no** representan joules, tiempo de hardware ni una cota universal. El protocolo y las convenciones están definidos en [docs/THERMODYNAMIC_ISING_MODEL.md](docs/THERMODYNAMIC_ISING_MODEL.md).
+
+## Dinámica Ising de tiempo finito
+
+```bash
+python -m src.experiments.finite_time_annealing --beta 1.2 --time 0.7 --rate 1.4 --stages 2 4 8 16 64
+```
+
+Propaga una cadena Glauber continua por segmentos de duración positiva, con el mismo tiempo total al refinar la rampa escalonada. La propagación usa uniformización y no muestreo Monte Carlo. El trabajo de los cambios de `lambda` sí se cuenta; el tiempo/energía del actuador y la lectura no. Las energías y tasas de ejemplo no están calibradas a hardware. Detalles, ecuaciones y limitaciones: [docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md](docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md).
 
 ## Experimentos principales
 
