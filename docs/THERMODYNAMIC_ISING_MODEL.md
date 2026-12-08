@@ -49,7 +49,7 @@ Como comprobación adicional, con condición inicial de equilibrio, baño a temp
 = \langle\Sigma\rangle + D(p_f\|p_{eq,f}),
 \]
 
-donde `ΔF_eq` es la diferencia de energía libre de equilibrio entre los Hamiltonianos inicial/final y `D` es la divergencia KL final frente al equilibrio de Gibbs final. Esta igualdad es una identidad del modelo y las convenciones anteriores; no es una cota de complejidad.
+donde `ΔF_eq` es la diferencia de energía libre de equilibrio entre los Hamiltonianos inicial/final y `D` es la divergencia KL final frente al equilibrio de Gibbs final. Para el mismo ensamble inicial canónico, la igualdad de Jarzynski `⟨exp(-beta W)⟩ = exp(-beta ΔF_eq)` ofrece otra comprobación. Estas son identidades del modelo y las convenciones anteriores; no son cotas de complejidad. Su alcance y prueba algebraica están en [LEY_TERMODINAMICA_Y_LIMITES.md](LEY_TERMODINAMICA_Y_LIMITES.md).
 
 ## Ejecutar y reproducir
 
@@ -62,7 +62,7 @@ python -m unittest discover -s tests -v
 
 La tabla incluye probabilidad de éxito del protocolo, probabilidad de éxito en equilibrio final, trabajo, calor del baño, producción de entropía, KL y residuos de la primera ley y de la identidad de energía libre. La cantidad de actualizaciones también se muestra porque usar más etapas con igual número de actualizaciones por etapa aumenta el tiempo de ejecución del modelo; esos pasos aún no están calibrados a segundos físicos.
 
-Implementación: `src/experiments/thermodynamic_annealing.py`. Las pruebas cubren balance detallado, estocasticidad de la matriz de transición, conservación de energía, no negatividad de producción de entropía, identidad de energía libre, determinismo de la propagación y validación de parámetros.
+Implementación: `src/experiments/thermodynamic_annealing.py`. Las pruebas cubren balance detallado, estocasticidad de la matriz de transición, conservación de energía, no negatividad de producción de entropía, identidad de energía libre, relación de Jarzynski, determinismo de la propagación y validación de parámetros.
 
 ## Qué se puede concluir ahora
 

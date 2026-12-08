@@ -104,6 +104,9 @@ class AnnealingResult:
     equilibrium_free_energy_change: float
     expected_dissipated_work: float
     final_kl_to_equilibrium_nats: float
+    jarzynski_exponential_work_average: float
+    jarzynski_target: float
+    jarzynski_residual: float
 
 
 def run_exact_anneal(
@@ -124,6 +127,8 @@ def run_exact_anneal(
     n = instance.n_spins
     objective_energies = [instance.energy(state, 1.0) for state in range(n_states)]
     probabilities = [1.0 / n_states] * n_states  # Gibbs state at lambda=0.
+    # Weighted path distribution for an exact Jarzynski-identity check.
+    exp_work_weights = probabilities[:]
     initial_entropy = _entropy_nats(probabilities)
     expected_work = 0.0
     expected_heat_to_system = 0.0
@@ -134,13 +139,19 @@ def run_exact_anneal(
             p * (lam_new - lam_old) * objective_energies[state]
             for state, p in enumerate(probabilities)
         )
+        exp_work_weights = [
+            weight * math.exp(-beta * (lam_new - lam_old) * objective_energies[state])
+            for state, weight in enumerate(exp_work_weights)
+        ]
 
         # Markov updates at lambda_new. Propose one spin uniformly; accept with
         # Metropolis probability. Rejected proposals contribute to the self-loop.
         for _ in range(updates_per_stage):
             next_probabilities = [0.0] * n_states
+            next_exp_work_weights = [0.0] * n_states
             heat_this_update = 0.0
             for state, p_state in enumerate(probabilities):
+                weighted_state = exp_work_weights[state]
                 outgoing_probability = 0.0
                 energy_before = lam_new * objective_energies[state]
                 for spin in range(n):
@@ -149,11 +160,15 @@ def run_exact_anneal(
                     acceptance = 1.0 if delta_energy <= 0 else math.exp(-beta * delta_energy)
                     transition_probability = acceptance / n
                     next_probabilities[neighbour] += p_state * transition_probability
+                    next_exp_work_weights[neighbour] += weighted_state * transition_probability
                     outgoing_probability += transition_probability
                     energy_after = lam_new * objective_energies[neighbour]
                     heat_this_update += p_state * transition_probability * (energy_after - energy_before)
-                next_probabilities[state] += p_state * (1.0 - outgoing_probability)
+                self_probability = 1.0 - outgoing_probability
+                next_probabilities[state] += p_state * self_probability
+                next_exp_work_weights[state] += weighted_state * self_probability
             probabilities = next_probabilities
+            exp_work_weights = next_exp_work_weights
             expected_heat_to_system += heat_this_update
 
     final_lambda = schedule[-1]
@@ -193,6 +208,8 @@ def run_exact_anneal(
     )
     free_energy_change = -(log_partition_final - log_partition_initial) / beta
     dissipated_work = expected_work - free_energy_change
+    jarzynski_average = sum(exp_work_weights)
+    jarzynski_target = math.exp(-beta * free_energy_change)
 
     return AnnealingResult(
         beta=beta,
@@ -214,6 +231,9 @@ def run_exact_anneal(
         equilibrium_free_energy_change=free_energy_change,
         expected_dissipated_work=dissipated_work,
         final_kl_to_equilibrium_nats=final_kl,
+        jarzynski_exponential_work_average=jarzynski_average,
+        jarzynski_target=jarzynski_target,
+        jarzynski_residual=jarzynski_average - jarzynski_target,
     )
 
 
@@ -262,7 +282,7 @@ def main() -> None:
     instance = frustrated_triangle()
     print("Ising de triángulo frustrado; distribución propagada exactamente (sin error Monte Carlo)")
     print("Magnitudes energéticas en unidades adimensionales del ejemplo; no son joules ni datos de hardware.\n")
-    print("etapas  updates  P éxito  P_eq  W  Q_baño  Σ/kB  KL/kB  resid. 1ª ley  resid. identidad")
+    print("etapas  updates  P éxito  P_eq  W  Q_baño  Σ/kB  KL/kB  resid. 1ª ley  resid. identidad  resid. Jarzynski")
     for stages in args.stages:
         schedule = tuple(index / stages for index in range(stages + 1))
         result = run_exact_anneal(instance, args.beta, schedule, args.updates)
@@ -276,7 +296,7 @@ def main() -> None:
             f"{result.equilibrium_success_probability:7.5f}  {result.expected_work:7.4f}  "
             f"{result.expected_heat_to_bath:7.4f}  {result.entropy_production_kB:6.4f}  "
             f"{result.final_kl_to_equilibrium_nats:6.4f}  {result.first_law_residual:11.2e}  "
-            f"{identity_residual:16.2e}"
+            f"{identity_residual:16.2e}  {result.jarzynski_residual:16.2e}"
         )
     print("\nEste experimento caracteriza este modelo finito; no implica una cota universal ni P != NP.")
 

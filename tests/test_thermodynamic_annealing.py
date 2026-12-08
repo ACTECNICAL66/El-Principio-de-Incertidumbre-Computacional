@@ -1,4 +1,5 @@
 import math
+import random
 import unittest
 
 from src.experiments.thermodynamic_annealing import (
@@ -50,6 +51,11 @@ class ExactThermodynamicAnnealingTests(unittest.TestCase):
             result.entropy_production_kB + result.final_kl_to_equilibrium_nats,
             places=11,
         )
+        self.assertAlmostEqual(
+            result.jarzynski_exponential_work_average,
+            result.jarzynski_target,
+            places=11,
+        )
 
     def test_success_probability_matches_explicit_matrix_propagation(self):
         instance = frustrated_triangle()
@@ -66,6 +72,17 @@ class ExactThermodynamicAnnealingTests(unittest.TestCase):
         result = run_exact_anneal(instance, beta, (0.0, 1.0), updates_per_stage=1)
         self.assertAlmostEqual(result.success_probability, exact_success, places=12)
 
+    def test_jarzynski_average_matches_independent_partition_sum(self):
+        instance = frustrated_triangle()
+        beta = 1.3
+        result = run_exact_anneal(instance, beta, (0.0, 1.0), updates_per_stage=4)
+        partition_ratio = sum(
+            math.exp(-beta * instance.energy(state))
+            for state in range(1 << instance.n_spins)
+        ) / (1 << instance.n_spins)
+        self.assertAlmostEqual(result.jarzynski_exponential_work_average, partition_ratio, places=12)
+        self.assertAlmostEqual(result.jarzynski_target, partition_ratio, places=12)
+
     def test_thermodynamic_inequality_across_temperatures_and_schedules(self):
         instance = frustrated_triangle()
         schedules = ((0.0, 1.0), (0.0, 0.25, 0.5, 0.75, 1.0))
@@ -77,6 +94,32 @@ class ExactThermodynamicAnnealingTests(unittest.TestCase):
                 lhs = beta * result.expected_dissipated_work
                 rhs = result.entropy_production_kB + result.final_kl_to_equilibrium_nats
                 self.assertAlmostEqual(lhs, rhs, places=10)
+
+    def test_seeded_random_small_ising_family_respects_identities(self):
+        rng = random.Random(20261208)
+        for n_spins in range(1, 6):
+            for _ in range(4):
+                fields = tuple(rng.uniform(-0.7, 0.7) for _ in range(n_spins))
+                couplings = tuple(
+                    (i, j, rng.uniform(-1.0, 1.0))
+                    for i in range(n_spins)
+                    for j in range(i + 1, n_spins)
+                    if rng.random() < 0.65
+                )
+                instance = IsingInstance(fields=fields, couplings=couplings)
+                beta = rng.uniform(0.25, 2.5)
+                result = run_exact_anneal(
+                    instance, beta, (0.0, 0.3, 0.7, 1.0), updates_per_stage=2
+                )
+                self.assertAlmostEqual(result.first_law_residual, 0.0, delta=1e-10)
+                self.assertGreaterEqual(result.entropy_production_kB, -1e-10)
+                self.assertGreaterEqual(result.final_kl_to_equilibrium_nats, -1e-10)
+                self.assertAlmostEqual(
+                    beta * result.expected_dissipated_work,
+                    result.entropy_production_kB + result.final_kl_to_equilibrium_nats,
+                    delta=1e-10,
+                )
+                self.assertAlmostEqual(result.jarzynski_residual, 0.0, delta=1e-10)
 
     def test_dense_transition_matrix_has_a_safe_size_limit(self):
         large = IsingInstance(fields=(0.0,) * 11, couplings=())

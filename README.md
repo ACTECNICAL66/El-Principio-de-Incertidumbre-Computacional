@@ -21,7 +21,7 @@ El repositorio combina cálculos ilustrativos, ejemplos de algoritmos y experime
 
 ---
 
-Para las limitaciones formales, las barreras de complejidad, la reversibilidad y un programa de investigación verificable, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md).
+Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md). El resultado termodinámico general y sus límites respecto al PIC están en [docs/LEY_TERMODINAMICA_Y_LIMITES.md](docs/LEY_TERMODINAMICA_Y_LIMITES.md).
 
 ## Estructura del repositorio
 
@@ -31,6 +31,7 @@ Para las limitaciones formales, las barreras de complejidad, la reversibilidad y
 ├── "Principio de Incertidumbre Computacional por Alejandro Cantón .pdf"  # Libro completo
 ├── docs/
 │   ├── PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md
+│   ├── LEY_TERMODINAMICA_Y_LIMITES.md
 │   └── THERMODYNAMIC_ISING_MODEL.md
 ├── src/
 │   ├── theory/
