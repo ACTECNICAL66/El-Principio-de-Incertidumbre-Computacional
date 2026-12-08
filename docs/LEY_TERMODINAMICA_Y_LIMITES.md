@@ -54,7 +54,7 @@ Las pruebas verifican varios beta, protocolos, una propagación explícita indep
 
 ## Siguiente criterio riguroso para avanzar
 
-- Comparar protocolos con el **mismo número total de actualizaciones** y después con tiempo físico calibrado; el ejemplo actual aumenta las actualizaciones cuando aumenta el número de etapas.
+- La comparación con **igual presupuesto total de actualizaciones** ya está implementada. El siguiente paso es contabilizar el coste/tiempo de las rampas de control: igualar actualizaciones no equivale a igualar tiempo físico.
 - Repetir sobre familias de instancias publicadas con semillas y parámetros fijados antes del análisis.
 - Separar coste algorítmico, trabajo del Hamiltoniano, calor, preparación, control, lectura y refrigeración.
 - Declarar cualquier resultado como válido solo para el modelo/dispositivo y rango medido. Para una afirmación sobre complejidad, derivar por separado un teorema de complejidad y afrontar relativización, pruebas naturales y algebrización.

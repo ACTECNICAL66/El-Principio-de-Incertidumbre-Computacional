@@ -140,10 +140,10 @@ python -m unittest discover -s tests
 ## Modelo termodinámico Ising (experimento exacto pequeño)
 
 ```bash
-python src/experiments/thermodynamic_annealing.py --beta 2 --updates 4 --stages 2 8 32
+python src/experiments/thermodynamic_annealing.py --beta 2 --total-updates 128 --stages 2 8 32
 ```
 
-Propaga exactamente la distribución de una instancia frustrada de 3 spins bajo actualizaciones Metropolis a temperatura fija y un Hamiltoniano escalado por `lambda`. Reporta probabilidad de éxito, trabajo, calor del baño, producción de entropía, divergencia KL respecto al equilibrio y residuos de las identidades de balance. Son magnitudes del modelo con unidades arbitrarias: **no** representan joules, tiempo de hardware ni una cota universal. El protocolo y las convenciones están definidos en [docs/THERMODYNAMIC_ISING_MODEL.md](docs/THERMODYNAMIC_ISING_MODEL.md).
+Propaga exactamente la distribución de una instancia frustrada de 3 spins bajo actualizaciones Metropolis a temperatura fija y un Hamiltoniano escalado por `lambda`. El ejemplo compara discretizaciones con el mismo presupuesto de actualizaciones y reporta el reparto por intervalo, éxito, trabajo, calor, producción de entropía, divergencia KL y residuos de identidades termodinámicas. Son magnitudes del modelo con unidades arbitrarias: **no** representan joules, tiempo de hardware ni una cota universal. El protocolo y las convenciones están definidos en [docs/THERMODYNAMIC_ISING_MODEL.md](docs/THERMODYNAMIC_ISING_MODEL.md).
 
 ## Experimentos principales
 

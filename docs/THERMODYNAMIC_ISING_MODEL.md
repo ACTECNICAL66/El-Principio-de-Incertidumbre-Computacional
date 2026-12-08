@@ -19,7 +19,7 @@ E(s;\lambda) = \lambda\left(-\sum_i h_i s_i - \sum_{(i,j)} J_{ij}s_i s_j\right),
 
 Cada actualización elige un spin uniformemente, propone voltearlo y acepta el cambio de energía `ΔE` con la regla de Metropolis `min(1, exp(-beta*ΔE))`. La propuesta simétrica y esta regla garantizan balance detallado respecto a la distribución de Gibbs para el Hamiltoniano vigente.
 
-Un protocolo es una secuencia monótona `lambda_0=0 ≤ ... ≤ lambda_m ≤ 1`. En cada etapa se cambia `lambda` instantáneamente a configuración fija y luego se realizan `updates_per_stage` actualizaciones térmicas. El estado es una cadena entera de `n` bits, por lo que la distribución completa se puede propagar exactamente para tamaños pequeños: no hay ruido de Monte Carlo en los promedios reportados.
+Un protocolo es una secuencia monótona `lambda_0=0 ≤ ... ≤ lambda_m ≤ 1`. En cada intervalo se cambia `lambda` instantáneamente a configuración fija y luego se aplican las actualizaciones asignadas a ese intervalo. La API permite tanto fijar el mismo número por intervalo (`run_exact_anneal`) como mantener fijo el presupuesto total (`run_exact_anneal_with_budget`), distribuyéndolo uniformemente y devolviendo el reparto exacto. El estado es una cadena entera de `n` bits, por lo que la distribución completa se puede propagar exactamente para tamaños pequeños: no hay ruido de Monte Carlo en los promedios reportados.
 
 ## Definiciones de observables y convenciones de signo
 
@@ -56,11 +56,11 @@ donde `ΔF_eq` es la diferencia de energía libre de equilibrio entre los Hamilt
 Desde la raíz del repositorio:
 
 ```bash
-python src/experiments/thermodynamic_annealing.py --beta 2 --updates 4 --stages 2 8 32
+python src/experiments/thermodynamic_annealing.py --beta 2 --total-updates 128 --stages 2 8 32
 python -m unittest discover -s tests -v
 ```
 
-La tabla incluye probabilidad de éxito del protocolo, probabilidad de éxito en equilibrio final, trabajo, calor del baño, producción de entropía, KL y residuos de la primera ley y de la identidad de energía libre. La cantidad de actualizaciones también se muestra porque usar más etapas con igual número de actualizaciones por etapa aumenta el tiempo de ejecución del modelo; esos pasos aún no están calibrados a segundos físicos.
+La comparación predeterminada mantiene fijo el total de actualizaciones y las reparte de forma uniforme entre intervalos; se imprime y devuelve el vector exacto en `result.updates_by_stage`. La tabla incluye probabilidad de éxito, referencia de equilibrio final, trabajo, calor del baño, producción de entropía, KL y residuos de la primera ley, de la identidad de energía libre y de Jarzynski. También se puede usar `--updates N` para fijar N actualizaciones por intervalo, pero en ese modo el presupuesto total crece con el número de etapas. Igualar intentos de transición no iguala el coste físico de cambiar el control: el tiempo y la energía de las rampas no están modelados ni calibrados a hardware.
 
 Implementación: `src/experiments/thermodynamic_annealing.py`. Las pruebas cubren balance detallado, estocasticidad de la matriz de transición, conservación de energía, no negatividad de producción de entropía, identidad de energía libre, relación de Jarzynski, determinismo de la propagación y validación de parámetros.
 
@@ -78,7 +78,7 @@ No permite concluir:
 ## Siguiente protocolo de investigación
 
 1. **Verificación analítica:** usar instancias de 1–8 spins donde la distribución de Gibbs y la matriz de transición se puedan comprobar por enumeración independiente.
-2. **Comparación controlada:** comparar protocolos con igual número total de actualizaciones (no solo igual cantidad por etapa) y barrer `beta`, forma de `lambda(t)`, campos y acoplamientos.
+2. **Comparación controlada:** ya se implementó una comparación con el mismo total de actualizaciones; extenderla barriendo `beta`, la forma de `lambda(t)`, campos y acoplamientos, y después incluir el coste de controlar las rampas.
 3. **Diseño estadístico:** generar familias de Ising con semilla publicada; reportar distribuciones de éxito, energía, trabajo y entropía, no solo un ejemplo representativo.
 4. **Escalado:** documentar coste de enumerar `2^n` estados y limitar explícitamente cualquier conclusión al régimen exacto simulado. Para sistemas mayores, contrastar algoritmos estocásticos por muestreo y reportar intervalos de confianza.
 5. **Puente a hardware:** elegir un dispositivo, mapear sus parámetros físicos, calibrar la tasa de transición y el tiempo por actualización, y medir energía total de pared incluyendo control y lectura. Mantener predicciones del modelo y mediciones como resultados separados.

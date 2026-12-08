@@ -6,6 +6,7 @@ from src.experiments.thermodynamic_annealing import (
     IsingInstance,
     frustrated_triangle,
     run_exact_anneal,
+    run_exact_anneal_with_budget,
     transition_matrix,
 )
 
@@ -24,6 +25,30 @@ class ExactThermodynamicAnnealingTests(unittest.TestCase):
                 p_x = math.exp(-beta * energies[x])
                 p_y = math.exp(-beta * energies[y])
                 self.assertAlmostEqual(p_x * matrix[x][y], p_y * matrix[y][x], places=12)
+
+    def test_fixed_budget_is_equal_across_schedule_resolutions(self):
+        instance = frustrated_triangle()
+        budget = 40
+        results = []
+        for stages in (2, 8, 32):
+            schedule = tuple(index / stages for index in range(stages + 1))
+            result = run_exact_anneal_with_budget(instance, 2.0, schedule, budget)
+            self.assertEqual(result.total_updates, budget)
+            self.assertEqual(sum(result.updates_by_stage), budget)
+            self.assertLessEqual(max(result.updates_by_stage) - min(result.updates_by_stage), 1)
+            self.assertAlmostEqual(result.first_law_residual, 0.0, delta=1e-10)
+            self.assertAlmostEqual(result.jarzynski_residual, 0.0, delta=1e-10)
+            results.append(result)
+        # Distinct lambda discretizations remain distinct protocols despite an equal update budget.
+        self.assertEqual(len({r.lambda_schedule for r in results}), 3)
+
+    def test_zero_update_budget_is_valid_and_reported(self):
+        result = run_exact_anneal_with_budget(
+            frustrated_triangle(), 1.0, (0.0, 0.5, 1.0), total_updates=0
+        )
+        self.assertEqual(result.total_updates, 0)
+        self.assertEqual(result.updates_by_stage, (0, 0))
+        self.assertAlmostEqual(result.success_probability, 1 / 8)
 
     def test_no_hamiltonian_change_has_zero_thermodynamic_cost(self):
         result = run_exact_anneal(frustrated_triangle(), beta=2.0, lambda_schedule=(0.0, 0.0), updates_per_stage=3)
