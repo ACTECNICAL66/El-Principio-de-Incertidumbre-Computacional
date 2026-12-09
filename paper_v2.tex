@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb,booktabs,geometry,graphicx}
+\geometry{margin=2.5cm}
+\title{Dinámica Glauber en paisajes aleatorios 2-SAT y 3-SAT: un barrido reproducible de tamaño pequeño}
+\author{Borrador técnico reproducible}
+\date{8 de diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Comparamos una dinámica Glauber en tiempo continuo sobre fórmulas aleatorias 2-SAT y 3-SAT, usando un mismo protocolo de penalización y presupuesto temporal. La propagación de las distribuciones sobre todos los estados es exacta para cada fórmula; la variabilidad estudiada proviene de las instancias aleatorias. El barrido incluye $n\in\{4,6,8\}$, 30 semillas por condición, dos densidades 2-SAT y tres densidades 3-SAT entre $3.8$ y $4.7$. Además, se cruza temperatura inversa y duración en 540 combinaciones sobre las mismas 60 fórmulas de $n=6$. Se reportan tasas de satisfacibilidad, probabilidades de solución con intervalos de confianza descriptivos, magnitudes termodinámicas brutas y por cláusula, y un solver DPLL elemental de referencia. Las observaciones describen únicamente este modelo y estos tamaños: no miden dureza asintótica, no identifican una transición de fase y no validan una ley universal entre disipación y dificultad.
+\end{abstract}
+
+\section{Alcance}
+
+El propósito es comparar dinámica bajo un modelo matemático común y hacer visible la variación entre instancias, no probar una afirmación de complejidad. La referencia $\alpha\approx4.26$ está asociada al umbral de satisfacibilidad de 3-SAT aleatorio en el límite asintótico \cite{mezard2002}. No garantiza que se observe una transición a $n\leq8$ ni que una fórmula finita próxima a esa densidad sea difícil. En tamaño finito, $m=\mathrm{round}(\alpha n)$ discretiza la densidad; tanto la satisfacibilidad como las métricas dependen de la semilla.
+
+Las dos densidades 2-SAT ($0.5$ y $0.9$ solicitadas) son controles de baja densidad para este estudio; por redondeo, la densidad realizada para $n=4,6,8$ es respectivamente $1.0,0.833,0.875$ en la condición solicitada como $0.9$. No afirmamos que una densidad particular defina una clase universalmente fácil bajo esta dinámica. Los grupos tienen diferente $k$ y número de cláusulas; por ello se informan tanto valores brutos como por cláusula, sin interpretar la normalización como eficiencia computacional.
+
+\section{Modelo y protocolo}
+
+Una fórmula uniforme $k$-CNF sobre $n$ bits define
+\[
+ U(x)=\sum_{a=1}^{m}\mathbf{1}[C_a(x)\text{ es falsa}],\qquad
+ E_\lambda(x)=\lambda U(x),\qquad x\in\{0,1\}^n.
+\]
+Cada cláusula tiene peso uno, usa variables distintas y signos independientes equiprobables. Las variables se muestrean sin reemplazo dentro de una cláusula; las cláusulas se muestrean con reemplazo entre sí. Se registran la semilla y la fórmula generada.
+
+Un cambio de un bit $x\to x'$ ocurre con tasa Glauber
+\[
+ w(x\to x')=\frac{\nu}{1+\exp\{\beta[E_\lambda(x')-E_\lambda(x)]\}},
+\]
+con $\beta=2$, $\nu=1$, tiempo total $\tau=1$ y 16 etapas equiespaciadas de $\lambda=0$ a $1$ (duración $1/16$ por etapa). La propagación determinista por uniformización enumera los $2^n$ estados; no se usa Monte Carlo para la dinámica. Los cambios instantáneos de control incluyen su trabajo, pero se excluye el coste del actuador y cualquier gasto físico.
+
+El trabajo esperado, calor al baño, disipación y producción de entropía son magnitudes del modelo en unidades arbitrarias de penalización; la última se expresa en unidades de $k_B$. La primera ley y Jarzynski son verificaciones internas de consistencia, no evidencia sobre dureza computacional.
+
+\section{Diseño, incertidumbre y baseline algorítmico}
+
+Se usan $n\in\{4,6,8\}$ y las siguientes densidades solicitadas: 2-SAT, $\alpha\in\{0.5,0.9\}$; 3-SAT, $\alpha\in\{3.8,4.26,4.7\}$. Cada combinación $(n,k,\alpha)$ contiene 30 semillas, $0$ a $29$, para un total de 450 fórmulas en 15 condiciones. Se aplican exactamente los mismos $\beta$, $\nu$, calendario de $\lambda$ y tiempo a todas las condiciones. La densidad realizada y $m$ se informan por fila.
+
+Como sensibilidad del protocolo, se fija en $n=6$ la misma colección de 30 fórmulas para cada clase (2-SAT a $\alpha=0.5$ y 3-SAT a $\alpha=4.26$ solicitada) y se cruza $\beta\in\{1,2,4\}$ con $\tau\in\{0.25,1,4\}$, manteniendo $\nu=1$ y 16 etapas. Son 540 combinaciones fórmula-protocolo (dos grupos por 30 instancias y nueve protocolos); incluye la referencia $\beta=2,\tau=1$ del barrido principal. Para cada fórmula se mantienen fijos sus cláusulas a través de los nueve protocolos. Se calculan diferencias pareadas de probabilidad de solución frente a esa referencia, con intervalo t del 95\% sobre las 30 diferencias emparejadas.
+
+La tasa de fórmulas satisfacibles se acompaña con un intervalo de Wilson al 95\%. Para la probabilidad de satisfacción final se informa la media y un intervalo t bilateral al 95\% entre instancias; la media incondicional asigna probabilidad cero a las fórmulas insatisfacibles. El resumen también guarda la media condicional a que la fórmula sea satisfacible. Estos intervalos describen variación entre instancias bajo el generador elegido; no corrigen comparaciones múltiples ni hacen representativo el rango finito de tamaños.
+
+Como referencia algorítmica se ejecuta un DPLL elemental, determinista, con propagación unitaria y ramificación por variable en orden fijo. Se guardan intentos de decisión, propagaciones, conflictos y el tiempo de una ejecución local. El DPLL se contrasta contra la enumeración exacta para validar la etiqueta SAT/UNSAT. Los contadores son proxies del trabajo de ese solver concreto; el tiempo de una sola ejecución en fórmulas tan pequeñas es muy sensible al entorno y no sirve como benchmark de dureza.
+
+\section{Reproducibilidad}
+
+La corrida completa se regenera con:
+\begin{verbatim}
+python -m src.experiments.compare_random_sat \
+  --sizes 4 6 8 --seeds 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 \
+  --alpha-2sat 0.5 0.9 --alpha-3sat 3.8 4.26 4.7 \
+  --beta 2 --time 1 --rate 1 --stages 16 \
+  --output results/random_sat_comparison_sweep.csv \
+  --summary-output results/random_sat_comparison_summary.csv
+python -m src.experiments.random_sat_sensitivity --n 6 \
+  --seeds $(seq 0 29) --alpha-2sat 0.5 --alpha-3sat 4.26 \
+  --betas 1 2 4 --times 0.25 1 4 --rate 1 --stages 16 \
+  --output results/random_sat_sensitivity.csv \
+  --summary-output results/random_sat_sensitivity_summary.csv
+python -m unittest discover -s tests -v
+\end{verbatim}
+
+El CSV detallado guarda cada instancia (cláusulas incluidas), resultados dinámicos y contadores DPLL. El archivo de resumen guarda los intervalos, medias y desviaciones estándar. Los tiempos DPLL son dependientes del entorno y no son reproducibles bit a bit. Se conserva además el piloto anterior de $n=6$ y cinco semillas en \texttt{results/random\_sat\_comparison\_pilot.csv}, sin usarlo como evidencia independiente del barrido.
+
+\section{Resultados}
+
+La Tabla~\ref{tab:p} muestra la fracción SAT y la probabilidad de satisfacción al final, promediada sobre las 30 fórmulas. Para la fracción SAT, los corchetes dan el IC de Wilson al 95\%; para la probabilidad dinámica, el IC t del 95\% para la media entre instancias. En el barrido, la fracción SAT cambia con $n$ y densidad, y no todas las realizaciones 3-SAT son satisfacibles. Esto justifica mantener separadas la etiqueta SAT/UNSAT de cada instancia y la probabilidad dinámica de terminar en una solución.
+
+\begin{table}[ht]
+\centering\scriptsize
+\caption{Satisfacibilidad y probabilidad dinámica final por condición. $\alpha$ se muestra como solicitada/realizada.}\label{tab:p}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ccccc}
+\toprule
+$n$ & $k$ & $\alpha$ pedida/realizada & SAT/30 [Wilson 95\%] & $P(\text{solución})$ media [IC 95\%]\\
+\midrule
+4&2&0.50/0.50&30/30 [0.886,1.000]&0.7576 [0.7348, 0.7804]\\
+4&2&0.90/1.00&30/30 [0.886,1.000]&0.5303 [0.4792, 0.5814]\\
+4&3&3.80/3.75&30/30 [0.886,1.000]&0.3774 [0.3310, 0.4238]\\
+4&3&4.26/4.25&30/30 [0.886,1.000]&0.3190 [0.2802, 0.3579]\\
+4&3&4.70/4.75&24/30 [0.627,0.905]&0.2448 [0.1857, 0.3039]\\
+6&2&0.50/0.50&30/30 [0.886,1.000]&0.6659 [0.6395, 0.6923]\\
+6&2&0.90/0.83&30/30 [0.886,1.000]&0.4567 [0.4150, 0.4985]\\
+6&3&3.80/3.83&26/30 [0.703,0.947]&0.1948 [0.1492, 0.2403]\\
+6&3&4.26/4.33&27/30 [0.744,0.965]&0.1660 [0.1292, 0.2027]\\
+6&3&4.70/4.67&24/30 [0.627,0.905]&0.1140 [0.0823, 0.1458]\\
+8&2&0.50/0.50&30/30 [0.886,1.000]&0.5753 [0.5390, 0.6117]\\
+8&2&0.90/0.88&30/30 [0.886,1.000]&0.3497 [0.3143, 0.3851]\\
+8&3&3.80/3.75&26/30 [0.703,0.947]&0.1008 [0.0709, 0.1308]\\
+8&3&4.26/4.25&24/30 [0.627,0.905]&0.0746 [0.0497, 0.0996]\\
+8&3&4.70/4.75&23/30 [0.591,0.882]&0.0507 [0.0353, 0.0661]\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+La Tabla~\ref{tab:norm} ilustra, para $n=8$, métricas termodinámicas por cláusula y contadores del DPLL. La normalización reduce el efecto trivial de diferentes valores de $m$, pero no equivale a eficiencia, ni separa todos los efectos de $k$, estructura y densidad. Los intentos de decisión son los del DPLL especificado, no una medida universal de dificultad.
+
+\begin{table}[ht]
+\centering\small
+\caption{Magnitudes normalizadas y baseline DPLL para $n=8$ (medias sobre 30 fórmulas; tiempo mediano de una sola corrida).}\label{tab:norm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{cclllrr}
+\toprule
+$k$ & $\alpha$ solicitada & $W/m$ [IC t 95\%] & $W_{\rm diss}/m$ [IC t 95\%] & $\Sigma/(k_Bm)$ & Intentos DPLL & Mediana (ms)\\
+\midrule
+2&0.50&0.2007 [0.1967,0.2046]&0.0774 [0.0735,0.0814]&0.0976&2.33&0.037\\
+2&0.90&0.2046 [0.2013,0.2080]&0.0790 [0.0757,0.0823]&0.0910&3.03&0.056\\
+3&3.80&0.0997 [0.0983,0.1011]&0.0391 [0.0367,0.0415]&0.0420&7.43&0.262\\
+3&4.26&0.0997 [0.0984,0.1010]&0.0403 [0.0380,0.0425]&0.0422&7.70&0.334\\
+3&4.70&0.1000 [0.0987,0.1013]&0.0409 [0.0389,0.0429]&0.0409&7.33&0.427\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Los residuos absolutos máximos en las 450 filas son $4.2\times10^{-14}$ para la primera ley y $5.7\times10^{-14}$ para Jarzynski. El DPLL permite una comprobación independiente de satisfacibilidad en estos tamaños. Sus tiempos submilisegundo varían con el entorno y no deben extrapolarse; los datos detallados y los contadores por instancia están en el CSV. El menor valor normalizado de algunas magnitudes en 3-SAT tampoco implica menor dificultad: es una consecuencia descriptiva de este Hamiltoniano, el calendario y el denominador escogido.
+
+\section{Sensibilidad a temperatura y tiempo}
+
+La Tabla~\ref{tab:sens} muestra un subconjunto preespecificado de la cuadrícula completa: variación de tiempo a $\beta=2$ y variación de $\beta$ a $\tau=1$. Las fórmulas son las mismas en todas las filas de cada clase. Al alargar $\tau$ de $0.25$ a $4$ con $\beta=2$, la probabilidad media de solución sube de $0.508$ a $0.828$ en 2-SAT y de $0.073$ a $0.359$ en 3-SAT. A $\tau=1$, pasar de $\beta=1$ a $\beta=4$ también eleva la probabilidad en ambas clases. En la cuadrícula completa, las medias puntuales aumentan con cada incremento de $\beta$ y de $\tau$ para ambas clases. Sin embargo, no todos los contrastes pareados son concluyentes: por ejemplo, para 2-SAT la diferencia entre $(\beta,\tau)=(1,4)$ y la referencia es apenas $+0.0025$, con IC pareado $[-0.0018,0.0068]$. La disipación por cláusula responde de forma distinta a temperatura y duración: no hay una relación monótona universal con la probabilidad de solución.
+
+\begin{table}[ht]
+\centering\scriptsize
+\caption{Sensibilidad para $n=6$, con IC t del 95\% para la media de probabilidad y diferencia pareada contra $\beta=2,\tau=1$. La disipación está normalizada por cláusula.}\label{tab:sens}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{cccrlll}
+\toprule
+$k$ ($\alpha$ pedida) & $\beta$ & $\tau$ & $P(\text{solución})$ [IC 95\%] & $\Delta P$ pareada [IC 95\%] & $W_{\rm diss}/m$ & SAT/30\\
+\midrule
+2 (0.50)&1&1&0.5643 [0.5363,0.5922]&-0.1016 [-0.1046,-0.0987]&0.0506&30/30\\
+2 (0.50)&2&0.25&0.5081 [0.4825,0.5337]&-0.1578 [-0.1604,-0.1551]&0.1121&30/30\\
+2 (0.50)&2&1&0.6659 [0.6395,0.6923]&0.0000 [0.0000,0.0000]&0.0791&30/30\\
+2 (0.50)&2&4&0.8278 [0.8070,0.8487]&0.1620 [0.1558,0.1681]&0.0336&30/30\\
+2 (0.50)&4&1&0.7687 [0.7466,0.7909]&0.1028 [0.0975,0.1082]&0.1040&30/30\\
+3 (4.26)&1&1&0.1139 [0.0867,0.1412]&-0.0520 [-0.0620,-0.0420]&0.0271&27/30\\
+3 (4.26)&2&0.25&0.0730 [0.0551,0.0908]&-0.0930 [-0.1121,-0.0738]&0.0594&27/30\\
+3 (4.26)&2&1&0.1660 [0.1292,0.2027]&0.0000 [0.0000,0.0000]&0.0421&27/30\\
+3 (4.26)&2&4&0.3586 [0.2907,0.4265]&0.1927 [0.1600,0.2253]&0.0200&27/30\\
+3 (4.26)&4&1&0.2150 [0.1704,0.2596]&0.0490 [0.0401,0.0580]&0.0563&27/30\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Las 540 filas están en \texttt{results/random\_sat\_sensitivity.csv}; el resumen, incluida la cuadrícula completa de nueve protocolos y sus diferencias pareadas, está en \texttt{results/random\_sat\_sensitivity\_summary.csv}. Estos cambios con $\beta$ y $\tau$ muestran sensibilidad del modelo a sus controles, no una ley de dureza. La fracción SAT no cambia con los parámetros dinámicos porque las fórmulas se mantienen fijas.
+
+\section{Interpretación y limitaciones}
+
+El barrido confirma que densidad solicitada, tamaño finito y semilla afectan la tasa de satisfacibilidad y las salidas de esta dinámica. Cerca de la referencia $\alpha\approx4.26$, las densidades realizadas no son idénticas entre tamaños: por ejemplo, para $n=6$ se obtienen $m=26$ y $\alpha_{\rm real}=4.333$, mientras para $n=8$ se obtienen $m=34$ y $\alpha_{\rm real}=4.25$. Los resultados no identifican una transición crítica; incluso la fracción SAT observada depende de tamaños muy pequeños y 30 semillas.
+
+El ensayo no prueba dureza computacional, una ley universal del Principio de Incertidumbre Computacional ni que una firma termodinámica sea un certificado de complejidad. El DPLL de referencia tampoco es una comparación con solvers modernos ni una estimación asintótica: sus tiempos en estas fórmulas pequeñas son diagnósticos del entorno, y sus contadores describen solo el algoritmo implementado. Para afirmaciones de escalado se necesitarían tamaños sustancialmente mayores, muchos más ensayos donde sean factibles, baselines algorítmicos competitivos, presupuestos comparables y un diseño estadístico preespecificado; la propagación exacta actual no permite esos tamaños.
+
+Finalmente, los controles cambian instantáneamente y se excluyen actuador, preparación, lectura, refrigeración y otros costes físicos. Ningún valor aquí es consumo de hardware o una cota del tiempo de ejecución de un algoritmo.
+
+\begin{thebibliography}{9}
+\bibitem{mezard2002}
+M. Mézard, G. Parisi y R. Zecchina,
+\emph{Analytic and algorithmic solution of random satisfiability problems},
+Science 297 (2002), 812--815. doi:10.1126/science.1073287.
+\end{thebibliography}
+
+\end{document}
