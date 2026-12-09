@@ -21,17 +21,19 @@ El repositorio combina cálculos ilustrativos, ejemplos de algoritmos y experime
 
 ---
 
-Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md). El resultado termodinámico general y sus límites respecto al PIC están en [docs/LEY_TERMODINAMICA_Y_LIMITES.md](docs/LEY_TERMODINAMICA_Y_LIMITES.md).
+Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md). El resultado termodinámico general y sus límites respecto al PIC están en [docs/LEY_TERMODINAMICA_Y_LIMITES.md](docs/LEY_TERMODINAMICA_Y_LIMITES.md). El estado del PDF original y sus erratas están en [docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md](docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md); la reducción SAT–Ising está descrita en [docs/REDUCCION_MAX2SAT_QUBO_ISING.md](docs/REDUCCION_MAX2SAT_QUBO_ISING.md).
 
 ## Estructura del repositorio
 
 ```
 ├── README.md                              # Este archivo
 ├── requirements.txt                       # Dependencias de Python
-├── "Principio de Incertidumbre Computacional por Alejandro Cantón .pdf"  # Libro completo
+├── "Principio de Incertidumbre Computacional por Alejandro Cantón .pdf"  # Manuscrito original; ver errata
 ├── docs/
 │   ├── PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md
 │   ├── LEY_TERMODINAMICA_Y_LIMITES.md
+│   ├── ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md
+│   ├── REDUCCION_MAX2SAT_QUBO_ISING.md
 │   ├── THERMODYNAMIC_ISING_MODEL.md
 │   └── PROTOCOLO_GLAUBER_TIEMPO_FINITO.md
 ├── src/
@@ -45,8 +47,10 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 │   │   ├── tsp_solver.py                  # Solucionador exacto/heurístico para TSP
 │   │   ├── thermodynamic_annealing.py     # Modelo Ising discreto exacto, pequeño
 │   │   ├── finite_time_annealing.py       # Dinámica Glauber en tiempo finito
+│   │   ├── qubo_ising.py                  # Conversión Max-2-SAT → QUBO → Ising
+│   │   ├── sat_ising_experiment.py        # Experimento SAT-Ising y exportación CSV
 │   │   ├── kolmogorov_complexity.py       # Estimación de compresibilidad de rutas TSP
-│   │   └── quantum_simulation.py          # Límites cuánticos y PIC
+│   │   └── quantum_simulation.py          # Ilustración de consultas de Grover
 │   └── visualizations/
 │       ├── entropy_plots.py               # Gráficos de entropía vs. n
 │       ├── algorithm_performance.py       # Rendimiento comparativo de algoritmos
@@ -56,21 +60,17 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 │   ├── Chapter_11_Algorithm_Spectrum.ipynb# Notebook: Espectro de algoritmos
 │   ├── Chapter_12_Kolmogorov_Complexity.ipynb  # Notebook: Complejidad Kolmogórov
 │   └── Chapter_17_Physics_Connections.ipynb    # Notebook: Conexiones físicas
-├── data/
-│   ├── tsp_instances/                     # Instancias de TSP
-│   ├── random_graphs/                     # Grafos aleatorios
-│   └── adversarial_examples/             # Ejemplos adversariales
-└── papers/
-    ├── main_paper.tex                    # Documento LaTeX del libro
-    └── proofs/                           # Pruebas formales
+├── results/
+│   └── finite_time_2sat_demo.csv         # Corrida reproducible de ejemplo, no benchmark
+└── tests/                                # Pruebas unitarias y propiedades exactas
 ```
 
 ---
 
 ## Explicación de cada archivo
 
-### 📄 PDF del libro
-- **`Principio de Incertidumbre Computacional por Alejandro Cantón .pdf`**: El libro completo en PDF con 6 partes, 25 capítulos, cubriendo desde los fundamentos de P vs NP hasta las conexiones con física cuántica y gravedad.
+### 📄 Manuscrito PDF original
+- **`Principio de Incertidumbre Computacional por Alejandro Cantón .pdf`**: Manuscrito original de 54 páginas (6 partes y 25 capítulos según el propio índice). No es una edición revisada y contiene afirmaciones de entropía, lower bounds, Landauer y complejidad que no están demostradas. No se encontró `main_paper.tex` ni la fuente LaTeX en este checkout. Consultar [docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md](docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md) antes de tratar sus teoremas o conclusiones como válidos.
 
 ### 📁 `src/theory/` — Fundamentos teóricos
 1. **`entropy_calculations.py`**: Calcula el número de ciclos TSP, la entropía de una distribución explícita y el coste ideal de Landauer para un número especificado de bits borrados irreversiblemente. No deduce tiempo de ejecución ni una brecha de certificación.
@@ -90,16 +90,20 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 
 8. **`finite_time_annealing.py`**: Modela una dinámica Glauber en tiempo finito mediante uniformización; los saltos de control incluyen su trabajo, pero no el overhead del actuador.
 
-9. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+9. **`qubo_ising.py`**: Construye penalizaciones QUBO para Max-2-SAT y las convierte exactamente a campos/acoplamientos de Ising conservando el offset.
 
-10. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
+10. **`sat_ising_experiment.py`**: Ejecuta una instancia pequeña SAT→QUBO→Ising, mide métricas de la dinámica y guarda una tabla CSV reproducible; no es un benchmark de escalado.
+
+11. **`kolmogorov_complexity.py`**: Mide compresibilidad práctica con zlib como aproximación limitada; no calcula la complejidad de Kolmogórov, que es incomputable.
+
+12. **`quantum_simulation.py`**: Calcula la estimación ideal de consultas de Grover para búsqueda no estructurada; no simula hardware ni implica una barrera para TSP/NP-duros.
 
 ### 📁 `src/visualizations/` — Visualizaciones
-11. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
+13. **`entropy_plots.py`**: Grafica conteos descriptivos y proxies operacionales en unidades distintas; no demuestra una brecha informacional.
 
-12. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
+14. **`algorithm_performance.py`**: Script ilustrativo de escalas asintóticas; las estimaciones y ratios incluidos son supuestos didácticos, no benchmarks ni garantías empíricas.
 
-13. **`complexity_landscape.py`**: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
+15. **`complexity_landscape.py`**: Visualización conceptual; no asigna una entropía canónica a las clases de complejidad ni establece cotas.
 
 ### 📁 `notebooks/` — Jupyter Notebooks
 - **Chapter_10**: Notebook interactivo del experimento Trampa V2.0
@@ -156,6 +160,16 @@ python -m src.experiments.finite_time_annealing --beta 1.2 --time 0.7 --rate 1.4
 ```
 
 Propaga una cadena Glauber continua por segmentos de duración positiva, con el mismo tiempo total al refinar la rampa escalonada. La propagación usa uniformización y no muestreo Monte Carlo. El trabajo de los cambios de `lambda` sí se cuenta; el tiempo/energía del actuador y la lectura no. Las energías y tasas de ejemplo no están calibradas a hardware. Detalles, ecuaciones y limitaciones: [docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md](docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md).
+
+## Conectar SAT con la dinámica de Ising
+
+```bash
+python -m src.experiments.sat_ising_experiment \
+  --beta 2.5 --time 2 --rate 2 --stages 2 4 8 16 64 \
+  --output results/finite_time_2sat_demo.csv
+```
+
+La instancia 2-SAT de tres variables se convierte en una penalización QUBO y luego en Ising; se conserva el offset para contabilizar correctamente trabajo y energía libre. La conversión se verifica exhaustivamente en sus 8 estados. El CSV incluye probabilidad de solución, energía QUBO media y brecha al óptimo, trabajo disipado, producción de entropía y residuos de las identidades termodinámicas. `results/finite_time_2sat_demo.csv` es una corrida reproducible de demostración, **no evidencia de escalado ni una prueba del PIC**. La reducción y limitaciones están en [docs/REDUCCION_MAX2SAT_QUBO_ISING.md](docs/REDUCCION_MAX2SAT_QUBO_ISING.md).
 
 ## Experimentos principales
 
