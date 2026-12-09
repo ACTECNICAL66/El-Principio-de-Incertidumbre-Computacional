@@ -23,11 +23,13 @@ from src.experiments.thermodynamic_annealing import IsingInstance, _entropy_nats
 class TimedAnnealingResult:
     beta: float
     attempt_rate_per_spin: float
+    energy_offset: float
     lambda_schedule: Tuple[float, ...]
     segment_durations: Tuple[float, ...]
     total_time: float
     success_probability: float
     equilibrium_success_probability: float
+    expected_objective_energy_final: float
     expected_work: float
     expected_heat_to_system: float
     expected_heat_to_bath: float
@@ -146,13 +148,16 @@ def run_finite_time_anneal(
     lambda_schedule: Sequence[float],
     segment_durations: Sequence[float],
     attempt_rate_per_spin: float,
+    energy_offset: float = 0.0,
 ) -> TimedAnnealingResult:
     """Run an exact finite-time staircase protocol with a single isothermal bath.
 
     Each control switch is instantaneous and its work is included. Between
     switches, Glauber dynamics run for the corresponding positive duration.
     `attempt_rate_per_spin` gives the physical time scale (e.g. s^-1 if
-    durations are seconds); no controller or readout overhead is included.
+    durations are seconds). `energy_offset` adds lambda*C to the Hamiltonian;
+    it changes work/free energy by the same gauge shift, not transition rates.
+    No controller or readout overhead is included.
     """
     schedule = tuple(float(value) for value in lambda_schedule)
     durations = tuple(float(value) for value in segment_durations)
@@ -162,6 +167,8 @@ def run_finite_time_anneal(
         raise ValueError("beta debe ser finito y positivo")
     if not math.isfinite(attempt_rate_per_spin) or attempt_rate_per_spin <= 0:
         raise ValueError("attempt_rate_per_spin debe ser finito y positivo")
+    if not math.isfinite(energy_offset):
+        raise ValueError("energy_offset debe ser finito")
     if not schedule or not math.isclose(schedule[0], 0.0, abs_tol=1e-12):
         raise ValueError("El protocolo debe comenzar en lambda=0")
     if any(not math.isfinite(value) or not 0 <= value <= 1 for value in schedule):
@@ -183,11 +190,12 @@ def run_finite_time_anneal(
 
     for lam_old, lam_new, duration in zip(schedule, schedule[1:], durations):
         delta_lambda = lam_new - lam_old
-        expected_work += delta_lambda * sum(
-            p * objective_energies[state] for state, p in enumerate(probabilities)
+        expected_work += delta_lambda * (
+            sum(p * objective_energies[state] for state, p in enumerate(probabilities))
+            + energy_offset
         )
         exp_work_weights = [
-            weight * math.exp(-beta * delta_lambda * objective_energies[state])
+            weight * math.exp(-beta * delta_lambda * (objective_energies[state] + energy_offset))
             for state, weight in enumerate(exp_work_weights)
         ]
 
@@ -226,7 +234,7 @@ def run_finite_time_anneal(
         )
 
     final_lambda = schedule[-1]
-    final_energies = [final_lambda * value for value in objective_energies]
+    final_energies = [final_lambda * (value + energy_offset) for value in objective_energies]
     delta_internal_energy = sum(p * e for p, e in zip(probabilities, final_energies))
     expected_heat_to_bath = -expected_heat_to_system
     first_law_residual = delta_internal_energy - expected_work - expected_heat_to_system
@@ -259,11 +267,15 @@ def run_finite_time_anneal(
     return TimedAnnealingResult(
         beta=beta,
         attempt_rate_per_spin=attempt_rate_per_spin,
+        energy_offset=energy_offset,
         lambda_schedule=schedule,
         segment_durations=durations,
         total_time=sum(durations),
         success_probability=success_probability,
         equilibrium_success_probability=equilibrium_success,
+        expected_objective_energy_final=sum(
+            p * value for p, value in zip(probabilities, objective_energies)
+        ),
         expected_work=expected_work,
         expected_heat_to_system=expected_heat_to_system,
         expected_heat_to_bath=expected_heat_to_bath,
