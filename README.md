@@ -21,7 +21,7 @@ El repositorio combina cálculos ilustrativos, ejemplos de algoritmos y experime
 
 ---
 
-Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md). El resultado termodinámico general y sus límites respecto al PIC están en [docs/LEY_TERMODINAMICA_Y_LIMITES.md](docs/LEY_TERMODINAMICA_Y_LIMITES.md). El estado del PDF original y sus erratas están en [docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md](docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md); la reducción SAT–Ising está descrita en [docs/REDUCCION_MAX2SAT_QUBO_ISING.md](docs/REDUCCION_MAX2SAT_QUBO_ISING.md).
+Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md](docs/PIC_ALCANCE_Y_PROGRAMA_DE_INVESTIGACION.md). El resultado termodinámico general y sus límites respecto al PIC están en [docs/LEY_TERMODINAMICA_Y_LIMITES.md](docs/LEY_TERMODINAMICA_Y_LIMITES.md). El estado del PDF original y sus erratas están en [docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md](docs/ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md); la reducción SAT–Ising está descrita en [docs/REDUCCION_MAX2SAT_QUBO_ISING.md](docs/REDUCCION_MAX2SAT_QUBO_ISING.md). La comparación aleatoria 2-SAT/3-SAT y su CSV piloto están documentados en [docs/COMPARACION_RANDOM_KSAT.md](docs/COMPARACION_RANDOM_KSAT.md) y el borrador técnico limpio está en [paper_v2.tex](paper_v2.tex).
 
 ## Estructura del repositorio
 
@@ -35,18 +35,24 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 │   ├── ERRATA_PDF_Y_ESTADO_DEL_MANUSCRITO.md
 │   ├── REDUCCION_MAX2SAT_QUBO_ISING.md
 │   ├── THERMODYNAMIC_ISING_MODEL.md
-│   └── PROTOCOLO_GLAUBER_TIEMPO_FINITO.md
+│   ├── PROTOCOLO_GLAUBER_TIEMPO_FINITO.md
+│   └── COMPARACION_RANDOM_KSAT.md
+├── paper_v2.tex                            # Barrido SAT termodinámico, alcance limitado
 ├── src/
 │   ├── theory/
 │   │   ├── entropy_calculations.py        # Cálculos de entropía y brecha informacional
 │   │   ├── lower_bounds.py                # Ilustración de acceso a matriz explícita
 │   │   └── complexity_classes.py          # Clases de complejidad desde la óptica del PIC
 │   ├── experiments/
+│   │   ├── sat_solver_baseline.py          # Baseline DPLL pequeño y auditable
 │   │   ├── trap_v2.py                     # Experimento: La Trampa V2.0
 │   │   ├── algorithm_comparison.py        # Comparativa de algoritmos de optimización
 │   │   ├── tsp_solver.py                  # Solucionador exacto/heurístico para TSP
 │   │   ├── thermodynamic_annealing.py     # Modelo Ising discreto exacto, pequeño
 │   │   ├── finite_time_annealing.py       # Dinámica Glauber en tiempo finito
+│   │   ├── cnf_landscape.py               # Paisajes de energía CNF 2-SAT y 3-SAT
+│   │   ├── compare_random_sat.py          # Barrido reproducible aleatorio k-SAT
+│   │   ├── random_sat_sensitivity.py      # Sensibilidad a beta y duración temporal
 │   │   ├── qubo_ising.py                  # Conversión Max-2-SAT → QUBO → Ising
 │   │   ├── sat_ising_experiment.py        # Experimento SAT-Ising y exportación CSV
 │   │   ├── kolmogorov_complexity.py       # Estimación de compresibilidad de rutas TSP
@@ -61,7 +67,12 @@ Para el alcance y programa de investigación, consulta [docs/PIC_ALCANCE_Y_PROGR
 │   ├── Chapter_12_Kolmogorov_Complexity.ipynb  # Notebook: Complejidad Kolmogórov
 │   └── Chapter_17_Physics_Connections.ipynb    # Notebook: Conexiones físicas
 ├── results/
-│   └── finite_time_2sat_demo.csv         # Corrida reproducible de ejemplo, no benchmark
+│   ├── finite_time_2sat_demo.csv             # Corrida de demostración, no benchmark
+│   ├── random_sat_comparison_pilot.csv       # Piloto inicial de 10 fórmulas
+│   ├── random_sat_comparison_sweep.csv       # 450 fórmulas con cláusulas y resultados
+│   ├── random_sat_comparison_summary.csv     # IC, medias y desvíos por condición
+│   ├── random_sat_sensitivity.csv           # 540 protocolos en fórmulas fijas
+│   └── random_sat_sensitivity_summary.csv   # IC y diferencias pareadas beta/tiempo
 └── tests/                                # Pruebas unitarias y propiedades exactas
 ```
 
@@ -160,6 +171,22 @@ python -m src.experiments.finite_time_annealing --beta 1.2 --time 0.7 --rate 1.4
 ```
 
 Propaga una cadena Glauber continua por segmentos de duración positiva, con el mismo tiempo total al refinar la rampa escalonada. La propagación usa uniformización y no muestreo Monte Carlo. El trabajo de los cambios de `lambda` sí se cuenta; el tiempo/energía del actuador y la lectura no. Las energías y tasas de ejemplo no están calibradas a hardware. Detalles, ecuaciones y limitaciones: [docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md](docs/PROTOCOLO_GLAUBER_TIEMPO_FINITO.md).
+
+## Barrido aleatorio 2-SAT / 3-SAT
+
+```bash
+python -m src.experiments.compare_random_sat --sizes 4 6 8 --seeds $(seq 0 29) --alpha-2sat 0.5 0.9 --alpha-3sat 3.8 4.26 4.7 --beta 2 --time 1 --rate 1 --stages 16 --output results/random_sat_comparison_sweep.csv --summary-output results/random_sat_comparison_summary.csv
+```
+
+El barrido incluye 450 fórmulas en `n=4,6,8`; el propagador Glauber exacto usa igual protocolo y tiempo total. Incluye fracción SAT con IC Wilson, probabilidad de satisfacción con IC t, magnitudes por cláusula y un DPLL elemental con contadores de decisión. Sus tiempos de una sola corrida son solo diagnósticos locales, no evidencia de dureza. `alpha≈4.26` es una referencia asintótica, no garantía de transición visible a tamaño pequeño. Datos, método y limitaciones: [docs/COMPARACION_RANDOM_KSAT.md](docs/COMPARACION_RANDOM_KSAT.md), [CSV detallado](results/random_sat_comparison_sweep.csv), [resumen](results/random_sat_comparison_summary.csv) y [borrador técnico](paper_v2.tex). El CSV piloto anterior permanece como demostración inicial.
+
+### Sensibilidad a temperatura inversa y duración
+
+```bash
+python -m src.experiments.random_sat_sensitivity --n 6 --seeds $(seq 0 29) --alpha-2sat 0.5 --alpha-3sat 4.26 --betas 1 2 4 --times 0.25 1 4 --rate 1 --stages 16 --output results/random_sat_sensitivity.csv --summary-output results/random_sat_sensitivity_summary.csv
+```
+
+Cruza nueve protocolos sobre las mismas fórmulas por clase, con IC y diferencias pareadas frente a `beta=2, time=1`. La sensibilidad observada es específica del modelo; no representa dureza computacional.
 
 ## Conectar SAT con la dinámica de Ising
 

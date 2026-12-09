@@ -32,7 +32,7 @@ Para el generador finito `Q`, se usa uniformización con `Λ = n*nu` y `R = I + 
 \frac{(\Lambda\tau)^k}{k!}R^k.
 \]
 
-El calor integrado se calcula con las colas de la misma distribución de Poisson. El código divide intervalos largos para mantener `Λ Δt ≤ 8` y trunca la cola por debajo de `1e-14` por subintervalo. Los resultados son deterministas, sujetos a error de punto flotante y ese truncamiento controlado; no tienen error de muestreo Monte Carlo. Por el uso de matrices densas, el modelo impone un máximo de 8 spins.
+El calor integrado se calcula con las colas de la misma distribución de Poisson. El código divide intervalos largos para mantener `Λ Δt ≤ 8` y trunca la cola por debajo de `1e-14` por subintervalo. Los resultados son deterministas, sujetos a error de punto flotante y ese truncamiento controlado; no tienen error de muestreo Monte Carlo. La propagación dispersa exacta admite hasta 10 bits (1024 estados); el helper de generador denso para diagnósticos está limitado a 8 bits. El coste sigue creciendo exponencialmente, así que estos límites sirven para instancias pequeñas, no para escalar.
 
 ## Reproducir
 

@@ -1,12 +1,13 @@
-"""Finite-duration, continuous-time Markov model for a staircase Ising anneal.
+"""Finite-duration continuous-time Glauber dynamics on a binary energy landscape.
 
-The control is piecewise constant: each lambda change is an instantaneous
-Hamiltonian switch (its work is counted), followed by a finite-duration
-Glauber evolution at fixed lambda. This is a finite-time protocol, but not a
-continuous actuator or hardware model; switching overhead is excluded.
+The supplied Ising example is pairwise, while the same finite-state dynamics
+also accepts higher-order CNF penalty landscapes. Controls are piecewise
+constant: lambda switches are instantaneous and their work is counted, then
+Glauber transitions run for a positive duration. Actuator overhead is excluded.
 
-For small systems, uniformization propagates the distribution and integrates
-heat without Monte Carlo sampling. The implementation is capped at 8 spins.
+Uniformization propagates distributions and integrates heat without Monte Carlo
+sampling. The exact state-space limit for timed propagation is 10 bits; the
+optional dense generator helper is restricted to 8 bits.
 """
 
 from __future__ import annotations
@@ -14,9 +15,17 @@ from __future__ import annotations
 import argparse
 import math
 from dataclasses import dataclass
-from typing import Sequence, Tuple
+from typing import Protocol, Sequence, Tuple
 
-from src.experiments.thermodynamic_annealing import IsingInstance, _entropy_nats, frustrated_triangle
+from src.experiments.thermodynamic_annealing import _entropy_nats, frustrated_triangle
+
+
+class BinaryEnergyLandscape(Protocol):
+    """Finite objective with ``energy(state, lam) == lam * energy(state, 1)``."""
+
+    n_spins: int
+
+    def energy(self, state: int, lam: float = 1.0) -> float: ...
 
 
 @dataclass(frozen=True)
@@ -43,20 +52,29 @@ class TimedAnnealingResult:
     jarzynski_exponential_work_average: float
     jarzynski_target: float
     jarzynski_residual: float
+    final_state_probabilities: Tuple[float, ...]
+
+
+MAX_TIMED_SPINS = 10
+
+
+def _glauber_rate(delta_energy: float, beta: float, attempt_rate: float) -> float:
+    z = beta * delta_energy
+    if z >= 0:
+        exp_neg_z = math.exp(-z) if z < 746 else 0.0
+        return attempt_rate * exp_neg_z / (1.0 + exp_neg_z)
+    return attempt_rate / (1.0 + math.exp(z))
 
 
 def glauber_generator(
-    instance: IsingInstance,
+    instance: BinaryEnergyLandscape,
     beta: float,
     lam: float,
     attempt_rate_per_spin: float,
 ) -> Tuple[Tuple[float, ...], ...]:
-    """Continuous-time Glauber generator at fixed lambda.
-
-    For a proposed single-spin flip with energy change dE, the rate is
-    nu / (1 + exp(beta*dE)); forward/reverse rate ratios obey local detailed
-    balance. Rows sum to zero because distributions are row vectors.
-    """
+    """Dense continuous-time Glauber generator for tests and tiny systems."""
+    if not isinstance(instance.n_spins, int) or instance.n_spins < 1:
+        raise ValueError("n_spins debe ser un entero positivo")
     if not math.isfinite(beta) or beta <= 0:
         raise ValueError("beta debe ser finito y positivo")
     if not math.isfinite(lam) or not 0 <= lam <= 1:
@@ -64,7 +82,7 @@ def glauber_generator(
     if not math.isfinite(attempt_rate_per_spin) or attempt_rate_per_spin <= 0:
         raise ValueError("attempt_rate_per_spin debe ser finito y positivo")
     if instance.n_spins > 8:
-        raise ValueError("El generador denso está limitado a 8 spins")
+        raise ValueError("El generador denso está limitado a 8 bits")
 
     n_states = 1 << instance.n_spins
     energies = [instance.energy(state, lam) for state in range(n_states)]
@@ -73,16 +91,35 @@ def glauber_generator(
         exit_rate = 0.0
         for spin in range(instance.n_spins):
             neighbour = state ^ (1 << spin)
-            z = beta * (energies[neighbour] - energies[state])
-            if z >= 0:
-                exp_neg_z = math.exp(-z) if z < 746 else 0.0
-                rate = attempt_rate_per_spin * exp_neg_z / (1.0 + exp_neg_z)
-            else:
-                rate = attempt_rate_per_spin / (1.0 + math.exp(z))
+            rate = _glauber_rate(energies[neighbour] - energies[state], beta, attempt_rate_per_spin)
             generator[state][neighbour] = rate
             exit_rate += rate
         generator[state][state] = -exit_rate
     return tuple(tuple(row) for row in generator)
+
+
+def _glauber_uniformization_rows(instance, beta, lam, attempt_rate_per_spin):
+    """Sparse rows of R=I+Q/Lambda plus the instantaneous heat-rate vector."""
+    n_states = 1 << instance.n_spins
+    n = instance.n_spins
+    exit_rate_bound = n * attempt_rate_per_spin
+    energies = [instance.energy(state, lam) for state in range(n_states)]
+    rows = []
+    heat_rates = []
+    for state in range(n_states):
+        outgoing = 0.0
+        heat_rate = 0.0
+        transitions = []
+        for spin in range(n):
+            neighbour = state ^ (1 << spin)
+            delta = energies[neighbour] - energies[state]
+            rate = _glauber_rate(delta, beta, attempt_rate_per_spin)
+            transitions.append((neighbour, rate / exit_rate_bound))
+            outgoing += rate
+            heat_rate += rate * delta
+        rows.append([(state, 1.0 - outgoing / exit_rate_bound), *transitions])
+        heat_rates.append(heat_rate)
+    return rows, heat_rates, exit_rate_bound
 
 
 def _clean_distribution(values):
@@ -99,8 +136,7 @@ def _uniformized_evolution(vector, rows, exit_rate_bound, duration, heat_rates=N
     """Apply exp(Q*t) and integrate a state reward using uniformization.
 
     Poisson tails are truncated below 1e-14 per substep; long intervals are
-    split so exit_rate_bound * dt <= 8, avoiding unstable large-mean recurrences.
-    Rows encode R=I+Q/exit_rate_bound as sparse (target, probability) pairs.
+    split so exit_rate_bound * dt <= 8. Rows encode R as sparse edges.
     """
     if duration == 0:
         return list(vector), 0.0
@@ -143,26 +179,27 @@ def _uniformized_evolution(vector, rows, exit_rate_bound, duration, heat_rates=N
 
 
 def run_finite_time_anneal(
-    instance: IsingInstance,
+    instance: BinaryEnergyLandscape,
     beta: float,
     lambda_schedule: Sequence[float],
     segment_durations: Sequence[float],
     attempt_rate_per_spin: float,
     energy_offset: float = 0.0,
 ) -> TimedAnnealingResult:
-    """Run an exact finite-time staircase protocol with a single isothermal bath.
+    """Run exact finite-time binary-landscape dynamics with one isothermal bath.
 
-    Each control switch is instantaneous and its work is included. Between
-    switches, Glauber dynamics run for the corresponding positive duration.
-    `attempt_rate_per_spin` gives the physical time scale (e.g. s^-1 if
-    durations are seconds). `energy_offset` adds lambda*C to the Hamiltonian;
-    it changes work/free energy by the same gauge shift, not transition rates.
-    No controller or readout overhead is included.
+    The landscape must scale linearly with lambda: E_lambda(x)=lambda*E_1(x).
+    Every lambda switch is instantaneous and its work is included. The energy
+    landscape then evolves under Glauber dynamics for the specified duration.
+    `attempt_rate_per_spin` maps to inverse-time units if durations are physical.
+    `energy_offset` adds lambda*C; it shifts work/free energy but not rates.
     """
     schedule = tuple(float(value) for value in lambda_schedule)
     durations = tuple(float(value) for value in segment_durations)
-    if instance.n_spins > 8:
-        raise ValueError("La propagación exacta está limitada a 8 spins")
+    if not isinstance(instance.n_spins, int) or instance.n_spins < 1:
+        raise ValueError("n_spins debe ser un entero positivo")
+    if instance.n_spins > MAX_TIMED_SPINS:
+        raise ValueError(f"La propagación exacta está limitada a {MAX_TIMED_SPINS} bits")
     if not math.isfinite(beta) or beta <= 0:
         raise ValueError("beta debe ser finito y positivo")
     if not math.isfinite(attempt_rate_per_spin) or attempt_rate_per_spin <= 0:
@@ -199,31 +236,9 @@ def run_finite_time_anneal(
             for state, weight in enumerate(exp_work_weights)
         ]
 
-        generator = glauber_generator(instance, beta, lam_new, attempt_rate_per_spin)
-        energies = [lam_new * value for value in objective_energies]
-        heat_rates = []
-        for state in range(n_states):
-            heat_rate = 0.0
-            for spin in range(instance.n_spins):
-                neighbour = state ^ (1 << spin)
-                rate = generator[state][neighbour]
-                heat_rate += rate * (energies[neighbour] - energies[state])
-            heat_rates.append(heat_rate)
-
-        # Uniformization computes exp(Q*t) as a Poisson mixture of a stochastic
-        # matrix R=I+Q/Lambda. The same expansion integrates the heat rate.
-        exit_rate_bound = instance.n_spins * attempt_rate_per_spin
-        rows = []
-        for state in range(n_states):
-            outgoing = -generator[state][state]
-            row = [(state, 1.0 - outgoing / exit_rate_bound)]
-            for spin in range(instance.n_spins):
-                neighbour = state ^ (1 << spin)
-                rate = generator[state][neighbour]
-                if rate:
-                    row.append((neighbour, rate / exit_rate_bound))
-            rows.append(row)
-
+        rows, heat_rates, exit_rate_bound = _glauber_uniformization_rows(
+            instance, beta, lam_new, attempt_rate_per_spin
+        )
         probabilities, integrated_heat = _uniformized_evolution(
             probabilities, rows, exit_rate_bound, duration, heat_rates
         )
@@ -289,6 +304,7 @@ def run_finite_time_anneal(
         jarzynski_exponential_work_average=jarzynski_average,
         jarzynski_target=jarzynski_target,
         jarzynski_residual=jarzynski_average - jarzynski_target,
+        final_state_probabilities=tuple(probabilities),
     )
 
 
