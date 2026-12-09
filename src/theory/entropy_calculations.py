@@ -1,93 +1,76 @@
-"""
-Implementación del Principio de Incertidumbre Computacional para TSP
-- Entropía del espacio de soluciones
-- Límites de información para algoritmos en tiempo polinómico
-- Análisis de la brecha de certificación
+"""Descriptive information-theory quantities for finite TSP instances.
+
+These functions count tours, compute Shannon entropy for an explicit
+probability distribution, and state the ideal Landauer cost of an explicit
+number of irreversible bit erasures. None of these quantities is a lower
+bound on TSP running time or a proof of P != NP.
 """
 
 import math
-from typing import Callable, Dict, Any
+from typing import Iterable, Sequence
 
 
-class IncertidumbreComputacionalTSP:
-    def __init__(self, n_ciudades: int):
-        self.n = n_ciudades
-
-    def entropia_espacio_soluciones(self) -> float:
-        if self.n <= 1:
-            return 0.0
-        if self.n > 20:
-            H = (self.n * math.log(self.n) - self.n +
-                 0.5 * math.log(2 * math.pi * self.n) -
-                 math.log(2)) / math.log(2)
-        else:
-            factorial = math.factorial(self.n - 1)
-            H = math.log(factorial / 2, 2)
-        return H
-
-    def cota_informacion_polinomica(self, complejidad_tiempo: Callable) -> float:
-        max_ops = complejidad_tiempo(self.n)
-        return max_ops
-
-    def incertidumbre_residual(self, complejidad_tiempo: Callable) -> float:
-        H_total = self.entropia_espacio_soluciones()
-        I_adquirida = self.cota_informacion_polinomica(complejidad_tiempo)
-        return max(H_total - I_adquirida, 0)
-
-    def brecha_certificacion(self, nombre_algoritmo: str) -> Dict[str, Any]:
-        algoritmos = {
-            'fuerza_bruta': lambda n: math.factorial(n),
-            'prog_dinamica': lambda n: n**2 * 2**n,
-            'christofides': lambda n: n**3,
-            'voraz': lambda n: n**2,
-            '2-opt': lambda n: n**3,
-        }
-        if nombre_algoritmo not in algoritmos:
-            raise ValueError(f"Algoritmo desconocido: {nombre_algoritmo}")
-
-        func_tiempo = algoritmos[nombre_algoritmo]
-        H_total = self.entropia_espacio_soluciones()
-        I_max = self.cota_informacion_polinomica(func_tiempo)
-        H_residual = self.incertidumbre_residual(func_tiempo)
-
-        return {
-            'algoritmo': nombre_algoritmo,
-            'n_ciudades': self.n,
-            'entropia_total_bits': H_total,
-            'info_max_adquirida_bits': I_max,
-            'incertidumbre_residual_bits': H_residual,
-            'certificacion_posible': H_residual < 1e-9
-        }
+BOLTZMANN_CONSTANT = 1.380649e-23  # J/K, exact SI value
 
 
+def number_of_undirected_tours(n_cities: int) -> int:
+    """Number of Hamiltonian cycles up to rotation and reversal in K_n."""
+    if n_cities < 1:
+        raise ValueError("n_cities debe ser al menos 1")
+    if n_cities <= 2:
+        return 1
+    return math.factorial(n_cities - 1) // 2
+
+
+def uniform_tour_entropy_bits(n_cities: int) -> float:
+    """Entropy of a uniform distribution over tours, not instance hardness."""
+    return math.log2(number_of_undirected_tours(n_cities))
+
+
+def shannon_entropy_bits(probabilities: Iterable[float]) -> float:
+    """Shannon entropy in bits for a finite, normalized distribution."""
+    values = list(probabilities)
+    if not values:
+        raise ValueError("La distribución no puede estar vacía")
+    if any(not math.isfinite(p) or p < 0 for p in values):
+        raise ValueError("Las probabilidades deben ser finitas y no negativas")
+    total = sum(values)
+    if not math.isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-12):
+        raise ValueError("Las probabilidades deben sumar 1")
+    return -sum(p * math.log2(p) for p in values if p > 0)
+
+
+def landauer_minimum_work(erased_bits: float, temperature_kelvin: float = 300.0) -> float:
+    """Ideal k_B T ln(2) work per erased bit; not the energy of a computation.
+
+    This expression applies to logically irreversible erasure under the
+    assumptions of Landauer's principle. Reversible computation and the
+    physical costs of measurement, control, error correction, and readout
+    require a separate device-level model.
+    """
+    if not math.isfinite(erased_bits) or erased_bits < 0:
+        raise ValueError("erased_bits debe ser finito y no negativo")
+    if not math.isfinite(temperature_kelvin) or temperature_kelvin < 0:
+        raise ValueError("La temperatura debe ser finita y no negativa")
+    return erased_bits * BOLTZMANN_CONSTANT * temperature_kelvin * math.log(2)
+
+
+# Backwards-compatible Spanish names retained for notebooks/users.
 def entropia_shannon_tsp(n: int) -> float:
-    if n <= 1:
-        return 0.0
-    num_tours = math.factorial(n - 1) // 2
-    return math.log2(num_tours)
+    """Alias descriptivo; no interpreta la entropía como dificultad."""
+    return uniform_tour_entropy_bits(n)
 
 
 def limite_energia_landauer(bits_adquiridos: float, temperatura: float = 300.0) -> float:
-    k_B = 1.380649e-23
-    return bits_adquiridos * k_B * temperatura * math.log(2)
+    """Deprecated legacy alias: ``bits_adquiridos`` means erased bits here."""
+    return landauer_minimum_work(bits_adquiridos, temperatura)
 
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("PRINCIPIO DE INCERTIDUMBRE COMPUTACIONAL - Análisis de Entropía")
-    print("=" * 60)
-    for n in [10, 20, 50, 100]:
-        analizador = IncertidumbreComputacionalTSP(n)
-        print(f"\nTSP con n = {n} ciudades")
-        print("-" * 40)
-        H_total = analizador.entropia_espacio_soluciones()
-        print(f"Entropía del espacio de soluciones: {H_total:.2f} bits")
-        print(f"Límite energético (Landauer): {limite_energia_landauer(H_total):.2e} J")
-
-        for algo in ['fuerza_bruta', 'prog_dinamica', 'christofides', 'voraz']:
-            try:
-                resultado = analizador.brecha_certificacion(algo)
-                cert = "SÍ" if resultado['certificacion_posible'] else "NO"
-                print(f"  {algo:15} | Incertidumbre residual: {resultado['incertidumbre_residual_bits']:.2f} bits | Certifica: {cert}")
-            except Exception:
-                pass
+    print("Conteo descriptivo de ciclos TSP (distribución uniforme hipotética)")
+    print("La entropía del espacio no es una cota del tiempo de búsqueda.\n")
+    for n in (10, 20, 50, 100):
+        bits = uniform_tour_entropy_bits(n)
+        print(f"n={n:3d} | tours={number_of_undirected_tours(n):.4e} | H_uniforme={bits:.2f} bits")
+    print("\nEjemplo físico, no cota de ejecución:")
+    print(f"Borrar irreversiblemente 1 bit a 300 K: {landauer_minimum_work(1):.3e} J")

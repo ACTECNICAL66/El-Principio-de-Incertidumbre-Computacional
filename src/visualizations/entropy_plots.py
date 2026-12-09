@@ -1,6 +1,6 @@
 """
-Generación de gráficos de entropía del espacio de soluciones del TSP
-y límites de información para algoritmos polinómicos.
+Gráficos descriptivos del conteo de tours TSP y escalas operacionales.
+Las curvas no son una cota de información accesible ni una lower bound.
 """
 
 import math
@@ -16,18 +16,18 @@ except ImportError:
 
 
 def calcular_curva_entropia(max_n=100):
-    ns = list(range(2, max_n + 1))
-    entropias = []
-    for n in ns:
-        if n > 20:
-            H = (n * math.log(n) - n + 0.5 * math.log(2 * math.pi * n) - math.log(2)) / math.log(2)
-        else:
-            H = math.log(math.factorial(n - 1) / 2, 2)
-        entropias.append(H)
+    if max_n < 1:
+        raise ValueError("max_n debe ser al menos 1")
+    ns = list(range(1, max_n + 1))
+    entropias = [
+        max(0.0, (math.lgamma(n) - math.log(2)) / math.log(2)) if n > 2 else 0.0
+        for n in ns
+    ]
     return ns, entropias
 
 
-def calcular_cotas_informacion(max_n=100):
+def calcular_escalas_operacionales(max_n=100):
+    """Toy operation-count growth proxies, not information bits or lower bounds."""
     ns = list(range(2, max_n + 1))
     voraz = [n**2 for n in ns]
     christofides = [n**3 for n in ns]
@@ -49,12 +49,12 @@ if TIENE_MPL:
         plt.close()
         print("Gráfico guardado: entropia_vs_n.png")
 
-    def graficar_brecha_informacional(max_n=50):
-        ns, voraz, christofides, prog_din, bruta = calcular_cotas_informacion(max_n)
-        entropias = calcular_curva_entropia(max_n)[1][:len(ns)]
+    def graficar_escalas_combinatorias(max_n=50):
+        ns, voraz, christofides, prog_din, bruta = calcular_escalas_operacionales(max_n)
+        entropias = calcular_curva_entropia(max_n)[1][1:len(ns) + 1]
 
         plt.figure(figsize=(12, 7))
-        plt.plot(ns, entropias, 'k-', linewidth=2.5, label='Entropía H₀')
+        plt.plot(ns, entropias, 'k-', linewidth=2.5, label='Entropía uniforme de tours (bits)')
         plt.plot(ns, voraz, 'r--', label='Voraz O(n²)')
         plt.plot(ns, christofides, 'g--', label='Christofides O(n³)')
         plt.plot(ns, prog_din, 'b--', label='Prog. Dinámica O(n²2ⁿ)')
@@ -62,8 +62,8 @@ if TIENE_MPL:
 
         plt.yscale('log')
         plt.xlabel('n (ciudades)', fontsize=12)
-        plt.ylabel('Bits (escala log)', fontsize=12)
-        plt.title('Brecha Informacional: Entropía vs Información Adquirible')
+        plt.ylabel('Magnitud en escala log (unidades distintas; no comparar como bits)')
+        plt.title('Conteo de tours y proxies de operaciones (no una brecha informacional)')
         plt.legend()
         plt.grid(True, alpha=0.3)
         plt.xlim(2, 50)
@@ -75,12 +75,12 @@ if TIENE_MPL:
 if __name__ == "__main__":
     print("Generando gráficos de entropía...")
     ns, entropias = calcular_curva_entropia(100)
-    print(f"Entropía para n=10:  {entropias[8]:.2f} bits")
-    print(f"Entropía para n=50:  {entropias[48]:.2f} bits")
-    print(f"Entropía para n=100: {entropias[98]:.2f} bits")
+    print(f"Entropía para n=10:  {entropias[9]:.2f} bits")
+    print(f"Entropía para n=50:  {entropias[49]:.2f} bits")
+    print(f"Entropía para n=100: {entropias[99]:.2f} bits")
 
     if TIENE_MPL:
         graficar_entropia_vs_n(100)
-        graficar_brecha_informacional(50)
+        graficar_escalas_combinatorias(50)
     else:
         print("matplotlib no está instalado. Los gráficos no se generaron.")
